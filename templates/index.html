@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fucking DCA - Dashboard</title>
+    <style>
+        :root {
+            --input-bg: #2d2d2d;
+            --border-color: #444;
+            --text-color: #eee;
+            --accent-color: #00ff88;
+            --neon-green: #00ff88;
+        }
+
+        body {
+            background-color: #111;
+            color: #eee;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .app-container {
+            max-width: 1000px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .card {
+            background-color: #1e1e1e;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            width: 400px;
+            border: 1px solid #333;
+        }
+
+        h1 {
+            color: #00ff88;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 24px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #aaa;
+            font-weight: 500;
+        }
+
+        select,
+        input {
+            width: 100%;
+            padding: 12px;
+            background: #2d2d2d;
+            border: 1px solid #444;
+            color: #fff;
+            border-radius: 5px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+
+        select:focus,
+        input:focus {
+            border-color: #00ff88;
+            outline: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: #00ff88;
+            color: #111;
+            border: none;
+            border-radius: 5px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #00cc6a;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid #00ff88;
+            color: #00ff88;
+        }
+
+        .btn-outline:hover {
+            background: rgba(0, 255, 136, 0.1);
+        }
+
+        .btn-sm {
+            padding: 8px 10px;
+            font-size: 0.9rem;
+            width: auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            color: #555;
+            font-size: 12px;
+        }
+
+        /* New styles for the added elements, mimicking the existing ones */
+        .mb-4 {
+            margin-bottom: 20px;
+        }
+
+        /* Equivalent to form-group */
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            color: #aaa;
+            font-weight: 500;
+        }
+
+        /* Equivalent to label */
+        .form-control,
+        .form-select {
+            width: 100%;
+            padding: 12px;
+            background: #2d2d2d;
+            border: 1px solid #444;
+            color: #fff;
+            border-radius: 5px;
+            font-size: 16px;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            color: #888;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 12px;
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-color);
+            font-size: 1rem;
+            transition: border-color 0.2s;
+            box-sizing: border-box;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .form-text {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 0.25rem;
+        }
+
+        /* Grid Layout for Params */
+        .params-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .module-card {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .module-header {
+            background: #252525;
+            padding: 12px 15px;
+            font-weight: 600;
+            color: var(--neon-green);
+            border-bottom: 1px solid #333;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 0.9rem;
+        }
+
+        .module-body {
+            padding: 15px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .form-group {
+            margin-bottom: 0;
+        }
+
+        .form-group.full-width {
+            grid-column: span 2;
+        }
+
+        /* Views */
+        .view {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .divider {
+            height: 1px;
+            background: var(--border-color);
+            margin: 2rem 0;
+        }
+
+        .badge {
+            background: rgba(0, 255, 136, 0.1);
+            color: var(--accent-color);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            margin-left: 8px;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background-color: #1e1e1e;
+            margin: 10% auto;
+            padding: 0;
+            border: 1px solid #333;
+            width: 500px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.5);
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            margin: 0;
+            color: #fff;
+            font-size: 1.1rem;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0;
+            width: auto;
+            margin: 0;
+        }
+
+        .close-btn:hover {
+            color: #fff;
+        }
+
+        .list-container {
+            max-height: 400px;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .strategy-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #333;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.2s;
+        }
+
+        .strategy-item:last-child {
+            border-bottom: none;
+        }
+
+        .strategy-item:hover {
+            background: rgba(0, 255, 136, 0.05);
+        }
+
+        .strategy-name {
+            font-weight: 500;
+            color: #eee;
+        }
+
+        .strategy-meta {
+            font-size: 0.8rem;
+            color: #666;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-container">
+        <div class="header">
+            <div class="brand">Fucking DCA Pro</div>
+            <!-- Header buttons removed as requested -->
+        </div>
+
+        <!-- Strategy Selection Modal -->
+        <div id="strategy-selector-modal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Select Strategy Report</h3>
+                    <button class="close-btn" onclick="closeStrategySelector()">×</button>
+                </div>
+                <div id="strategy-list" class="list-container">
+                    Loading...
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: WELCOME -->
+        <div id="view-welcome" class="view active">
+            <h2>Welcome Back</h2>
+            <p style="color: #888; margin-bottom: 2rem;">Select how you want to start your backtest session.</p>
+
+            <button onclick="startNewStrategy()" class="btn btn-primary" style="margin-bottom: 1rem;">
+                ✨ Create New Strategy
+            </button>
+
+            <button onclick="window.location.href='/lockdown'" class="btn btn-primary"
+                style="margin-bottom: 1rem; width: 100%; background: #ff9800; border: none; color: #000;">
+                🔒 Go to Lockdown Dashboard
+            </button>
+
+            <button onclick="openStrategySelector()" class="btn btn-outline"
+                style="margin-bottom: 2rem; width: 100%; border-color: #00ff88; color: #00ff88;">
+                Go to Report Dashboard
+            </button>
+
+            <div class="card">
+                <label>Load Existing Strategy</label>
+                <div style="display: flex; gap: 10px;">
+                    <select id="saved-configs-welcome">
+                        <option value="">Select a saved config...</option>
+                    </select>
+                    <button onclick="loadSelectedStrategy()" class="btn btn-outline btn-sm">Load</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: CONFIG -->
+        <div id="view-config" class="view">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2>Strategy Builder</h2>
+                <div style="display: flex; gap: 10px;">
+                    <button onclick="shutdownServer()" class="btn btn-outline btn-sm"
+                        style="border-color: #ff4444; color: #ff4444;">🛑 Shutdown</button>
+                    <button onclick="goBack()" class="btn btn-outline btn-sm">Back</button>
+                </div>
+            </div>
+
+            <form id="config-form" onsubmit="return false;">
+                <div class="form-group" style="display: none;">
+                    <label>Base Strategy</label>
+                    <select id="strategy-select" onchange="loadParams()">
+                        <option value="Universal Strategy" selected>Universal Strategy</option>
+                    </select>
+                </div>
+                <div id="params-container" class="params-grid" style="padding-top: 10px;">
+                    <!-- Dynamic Params Injected Here -->
+                </div>
+
+                <div class="divider"></div>
+
+                <div class="form-group">
+                    <label>Save As (Name)</label>
+                    <input type="text" name="custom_name" id="config-name" placeholder="e.g. My Aggressive BTC Grid">
+                </div>
+
+                <button onclick="saveAndContinue()" class="btn btn-primary">Save & Continue 👉</button>
+                <div class="form-text" style="margin-top: 50px; margin-bottom: 20px; color: #888;">
+                    <a href="javascript:void(0)" onclick="goBack()" style="color: #00ff88; text-decoration: none;">←
+                        Back to previous step</a>
+                </div>
+            </form>
+        </div>
+
+        <!-- VIEW: PREVIEW (Loaded Strategy) -->
+        <div id="view-preview" class="view">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2>Strategy Ready</h2>
+                <button onclick="showView('view-welcome')" class="btn btn-outline btn-sm">Back</button>
+            </div>
+
+            <div class="card">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <h3 id="preview-name" style="color: var(--accent-color); margin-bottom: 0.5rem;">Strategy Name</h3>
+                    <button onclick="renameStrategy()" class="btn btn-outline btn-sm">Rename</button>
+                </div>
+                <p id="preview-details" style="color: #888; font-size: 0.9rem;">Details...</p>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <button onclick="editStrategy()" class="btn btn-outline">✏️ Edit Config</button>
+                <button onclick="goToMonteCarlo()" class="btn btn-primary">Run Simulation 🚀</button>
+            </div>
+        </div>
+
+        <!-- VIEW: MONTE CARLO -->
+        <div id="view-monte-carlo" class="view">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2>Simulation Settings</h2>
+                <button onclick="goBack()" class="btn btn-outline btn-sm">Back</button>
+            </div>
+
+            <form action="/run" method="post" id="run-form">
+                <!-- Hidden Inputs -->
+                <input type="hidden" name="strategy" id="hidden-strategy">
+                <div id="hidden-params"></div>
+
+                <div class="card">
+                    <div class="form-group">
+                        <label>Monte Carlo Runs</label>
+                        <input type="number" name="mc_runs" value="50" min="0" max="1000">
+                        <div class="form-text">Number of random path simulations. 0 to skip.</div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Start Backtest ⚡️</button>
+            </form>
+        </div>
+
+        <!-- Hidden Form for Strategy Selector -->
+        <form id="selector-run-form" action="/run" method="post" style="display: none;">
+            <input type="hidden" name="strategy" id="selector-strategy">
+            <div id="selector-params"></div>
+        </form>
+
+    </div>
+
+    <script>
+        // --- State ---
+        let currentConfig = {};
+        let currentParams = []; // Store param definitions
+
+        // --- Init ---
+        window.onload = async () => {
+            await loadParams();
+            await refreshConfigList();
+
+            // Check for edit config from session storage
+            const editConfigStr = sessionStorage.getItem('editConfig');
+            if (editConfigStr) {
+                const config = JSON.parse(editConfigStr);
+                sessionStorage.removeItem('editConfig');
+                loadConfigIntoUI(config);
+            }
+
+            // Check for load_config param
+            const urlParams = new URLSearchParams(window.location.search);
+            const loadConfigName = urlParams.get('load_config');
+            if (loadConfigName) {
+                loadConfig(loadConfigName);
+            }
+        };
+
+        // --- Navigation ---
+        let previousView = 'view-welcome';
+
+        function showView(viewId) {
+            // Track history for Back button
+            const current = document.querySelector('.view.active').id;
+            if (viewId !== 'view-welcome' && current !== viewId) {
+                previousView = current;
+            } else if (viewId === 'view-welcome') {
+                previousView = 'view-welcome';
+            }
+
+            document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+        }
+
+        function goBack() {
+            const current = document.querySelector('.view.active').id;
+            if (current === 'view-config') {
+                // Check if we have a report available to go back to
+                fetch('/report/available').then(r => r.json()).then(data => {
+                    if (data.available) {
+                        // If we have a report, go back to it
+                        window.location.href = '/report';
+                    } else {
+                        showView(previousView);
+                    }
+                });
+                return;
+            }
+
+            showView(previousView);
+        }
+
+        // --- Strategy Selector Modal ---
+        function openStrategySelector() {
+            const modal = document.getElementById('strategy-selector-modal');
+            const list = document.getElementById('strategy-list');
+            modal.style.display = 'block';
+
+            list.innerHTML = '<div style="color: #888;">Loading strategies...</div>';
+
+            fetch('/api/leaderboard')
+                .then(r => r.json())
+                .then(data => {
+                    if (data.length === 0) {
+                        list.innerHTML = '<div style="color: #888;">No strategies found.</div>';
+                        return;
+                    }
+
+                    let html = '';
+                    data.forEach(item => {
+                        const name = item.custom_name || item.strategy_name;
+                        const cagr = item.metrics && item.metrics.cagr ? parseFloat(item.metrics.cagr).toFixed(2) + '%' : 'N/A';
+                        const dd = item.metrics && item.metrics.max_dd ? parseFloat(item.metrics.max_dd).toFixed(2) + '%' : 'N/A';
+
+                        // Store config in data attribute safely
+                        const configStr = encodeURIComponent(JSON.stringify(item.config));
+
+                        html += `<div class="strategy-item" onclick="selectStrategy('${configStr}')">
+                            <div>
+                                <div class="strategy-name">${name}</div>
+                                <div class="strategy-meta">CAGR: <span style="color: #00ff88;">${cagr}</span> | DD: <span style="color: #ff4444;">${dd}</span></div>
+                            </div>
+                            <div style="color: #888;">➤</div>
+                        </div>`;
+                    });
+                    list.innerHTML = html;
+                })
+                .catch(e => {
+                    list.innerHTML = `<div style="color: red;">Error: ${e}</div>`;
+                });
+        }
+
+        function closeStrategySelector() {
+            document.getElementById('strategy-selector-modal').style.display = 'none';
+        }
+
+        function selectStrategy(configStr) {
+            try {
+                const config = JSON.parse(decodeURIComponent(configStr));
+
+                // Populate hidden form and submit
+                const form = document.getElementById('selector-run-form');
+                const paramsContainer = document.getElementById('selector-params');
+                document.getElementById('selector-strategy').value = config._strategy || 'Universal Strategy';
+
+                paramsContainer.innerHTML = '';
+
+                // Add all config keys as hidden inputs
+                Object.keys(config).forEach(key => {
+                    if (key.startsWith('_')) return; // Skip internal keys if needed, but _strategy is handled
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = key;
+                    input.value = config[key];
+                    paramsContainer.appendChild(input);
+                });
+
+                // Ensure mc_runs is present if not in config
+                if (!config.mc_runs) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'mc_runs';
+                    input.value = '50';
+                    paramsContainer.appendChild(input);
+                }
+
+                // Ensure custom_name is present
+                if (!config.custom_name) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'custom_name';
+                    input.value = config.strategy_name || 'Selected Strategy';
+                    paramsContainer.appendChild(input);
+                }
+
+                form.submit();
+
+            } catch (e) {
+                alert("Error selecting strategy: " + e);
+            }
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function (event) {
+            const modal = document.getElementById('strategy-selector-modal');
+            if (event.target == modal) {
+                modal.style.display = "none";
+            }
+        }
+
+        // --- Actions ---
+        function startNewStrategy() {
+            document.getElementById('config-name').value = '';
+            loadParams().then(() => {
+                showView('view-config');
+            });
+        }
+
+        async function loadSelectedStrategy() {
+            const name = document.getElementById('saved-configs-welcome').value;
+            if (!name) return alert("Please select a strategy to load.");
+
+            try {
+                const res = await fetch(`/config/load/${name}`);
+                if (!res.ok) throw new Error("Failed to load config");
+                currentConfig = await res.json();
+
+                // Store name in config for easier access
+                const displayName = currentConfig.custom_name || name;
+                currentConfig.custom_name = displayName;
+
+                // Update Preview
+                document.getElementById('preview-name').innerText = displayName;
+                const strategy = currentConfig._strategy || 'Unknown';
+                const ticker = currentConfig.ticker || 'Unknown';
+                document.getElementById('preview-details').innerText = `Base: ${strategy} | Ticker: ${ticker}`;
+
+                prepareRunForm(currentConfig);
+                showView('view-preview');
+            } catch (e) {
+                alert("Error loading config: " + e);
+            }
+        }
+
+        function editStrategy() {
+            const strategySelect = document.getElementById('strategy-select');
+            if (currentConfig._strategy) {
+                strategySelect.value = currentConfig._strategy;
+            }
+
+            loadParams().then(() => {
+                setTimeout(() => {
+                    // Fill values
+                    Object.keys(currentConfig).forEach(key => {
+                        if (key.startsWith('_')) return;
+                        const input = document.querySelector(`#config-form [name="${key}"]`);
+                        if (input) {
+                            input.value = currentConfig[key];
+                            // Trigger change for dependencies
+                            input.dispatchEvent(new Event('change'));
+                        }
+                    });
+
+                    // Pre-fill name
+                    if (currentConfig.custom_name) {
+                        document.getElementById('config-name').value = currentConfig.custom_name;
+                    }
+
+                    // Re-check dependencies after filling
+                    checkDependencies();
+                }, 100);
+            });
+
+            showView('view-config');
+        }
+
+        function renameStrategy() {
+            const currentName = currentConfig.custom_name || document.getElementById('preview-name').innerText;
+            const newName = prompt("New strategy name", currentName);
+            if (!newName) return;
+
+            currentConfig.custom_name = newName;
+            const nameInput = document.getElementById('config-name');
+            if (nameInput) nameInput.value = newName;
+            document.getElementById('preview-name').innerText = newName;
+            prepareRunForm(currentConfig);
+        }
+
+        function goToMonteCarlo() {
+            showView('view-monte-carlo');
+        }
+
+        async function saveAndContinue() {
+            const name = document.getElementById('config-name').value;
+            if (!name) return alert("Please name your strategy.");
+
+            const form = document.getElementById('config-form');
+            const formData = new FormData(form);
+            const config = {};
+            for (let [key, value] of formData.entries()) {
+                config[key] = value;
+            }
+            config._strategy = document.getElementById('strategy-select').value;
+
+            // Save
+            try {
+                const res = await fetch('/config/save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, config })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    currentConfig = config;
+                    currentConfig.custom_name = name;
+                    document.getElementById('preview-name').innerText = name;
+                    prepareRunForm(config);
+                    refreshConfigList(); // Update list for next time
+                    showView('view-monte-carlo');
+                } else {
+                    alert("Error saving: " + data.error);
+                }
+            } catch (e) {
+                alert("Error: " + e);
+            }
+        }
+
+        // --- Helpers ---
+        async function loadParams() {
+            // Hardcode Universal Strategy as it's the only one
+            const strategy = "Universal Strategy";
+            const container = document.getElementById('params-container');
+            container.innerHTML = '<div style="grid-column: span 2; color: #666;">Loading modules...</div>';
+
+            try {
+                const res = await fetch(`/strategy_params/${strategy}`);
+                const data = await res.json();
+                currentParams = data.params || [];
+
+                // Group by Category
+                const groups = {};
+                currentParams.forEach(p => {
+                    const cat = p.category || 'Core Settings';
+                    if (!groups[cat]) groups[cat] = [];
+                    groups[cat].push(p);
+                });
+
+                let html = '';
+
+                // Order: Core first, then others
+                const orderedKeys = Object.keys(groups).sort((a, b) => {
+                    if (a === 'Core Settings') return -1;
+                    if (b === 'Core Settings') return 1;
+                    return a.localeCompare(b);
+                });
+
+                orderedKeys.forEach(cat => {
+                    const params = groups[cat];
+                    if (!params) return;
+
+                    html += `<div class="module-card">
+                        <div class="module-header" style="color: #00ff88;">${cat}</div>
+                        <div class="module-body">`;
+
+                    params.forEach(p => {
+                        const isFullWidth = p.type === 'text' || (p.description && p.description.length > 50);
+                        const depAttr = p.dependency ? `data-dep-name="${p.dependency.name}" data-dep-value="${p.dependency.value}"` : '';
+
+                        html += `<div class="form-group ${isFullWidth ? 'full-width' : ''}" id="group-${p.name}" ${depAttr}>
+                            <label>${p.label}</label>`;
+
+                        if (p.type === 'select') {
+                            html += `<select name="${p.name}" onchange="checkDependencies()">`;
+                            p.options.forEach(opt => {
+                                html += `<option value="${opt}" ${opt === p.default ? 'selected' : ''}>${opt}</option>`;
+                            });
+                            html += `</select>`;
+                        } else if (p.type === 'boolean') {
+                            html += `<select name="${p.name}" onchange="checkDependencies()" class="toggle-select">
+                                <option value="true" ${p.default === true ? 'selected' : ''}>Enabled</option>
+                                <option value="false" ${p.default === false ? 'selected' : ''}>Disabled</option>
+                            </select>`;
+                        } else {
+                            html += `<input type="${p.type}" name="${p.name}" value="${p.default}" 
+                                ${p.min !== undefined ? `min="${p.min}"` : ''} 
+                                ${p.max !== undefined ? `max="${p.max}"` : ''} 
+                                ${p.step !== undefined ? `step="${p.step}"` : ''}
+                                onchange="checkDependencies()">`;
+                        }
+                        html += `<div class="form-text">${p.description || ''}</div></div>`;
+                    });
+
+                    html += `</div></div>`;
+                });
+
+                container.innerHTML = html;
+                checkDependencies();
+            } catch (e) {
+                container.innerHTML = `<div style="color: red;">Error: ${e}</div>`;
+            }
+        }
+
+        function checkDependencies() {
+            // Iterate all form groups
+            const groups = document.querySelectorAll('.form-group[data-dep-name]');
+            groups.forEach(group => {
+                const depName = group.getAttribute('data-dep-name');
+                const depValue = group.getAttribute('data-dep-value'); // This is a string "true"/"false" or value
+
+                // Find the input for the dependency
+                const depInput = document.querySelector(`[name="${depName}"]`);
+                if (depInput) {
+                    const currentVal = depInput.value;
+                    // Check match (loose equality for "true" == true string)
+                    // For boolean select, value is "true" or "false" string.
+                    // depValue from JSON might be boolean true/false, but attribute is string "true"/"false".
+
+                    // Convert depValue to string for comparison
+                    const targetVal = String(depValue);
+
+                    if (currentVal === targetVal) {
+                        group.style.display = 'block';
+                    } else {
+                        group.style.display = 'none';
+                    }
+                }
+            });
+        }
+
+        async function refreshConfigList() {
+            const select = document.getElementById('saved-configs-welcome');
+            try {
+                const res = await fetch('/config/list');
+                const data = await res.json();
+                let html = '<option value="">Select a saved config...</option>';
+                data.configs.forEach(c => html += `<option value="${c}">${c}</option>`);
+                select.innerHTML = html;
+            } catch (e) { console.error(e); }
+        }
+
+        function prepareRunForm(config) {
+            document.getElementById('hidden-strategy').value = config._strategy;
+            const container = document.getElementById('hidden-params');
+            container.innerHTML = '';
+
+            Object.keys(config).forEach(key => {
+                if (key.startsWith('_')) return;
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = key;
+                input.value = config[key];
+                container.appendChild(input);
+            });
+        }
+
+        function shutdownServer() {
+            if (confirm("Are you sure you want to shutdown the server?")) {
+                fetch('/shutdown', { method: 'POST' })
+                    .then(r => r.text())
+                    .then(msg => {
+                        alert(msg);
+                        window.close();
+                    })
+                    .catch(e => alert("Error shutting down: " + e));
+            }
+        }
+    </script>
+</body>
+
+</html>

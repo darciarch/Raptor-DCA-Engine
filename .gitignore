@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Databases
+*.db
+*.sqlite3
+RaptorDCA Pro/db_data/*.db
+
+# Results
+RaptorDCA Pro/results/
+*.log
+
+# System Files
+.DS_Store
+.vscode/
+.idea/
+
+# Virtual Environment
+venv/
+env/
+.env
