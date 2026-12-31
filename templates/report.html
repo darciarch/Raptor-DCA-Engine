@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% from 'macros/ui.html' import head_assets, icon, brand, tool, config_menu, history_modals %}
+{% from 'macros/ui.html' import head_assets, icon, brand, tool, strategy_menu, history_modals %}
 {% macro money(value) %}{{ '-' if value < 0 }}${{ '{:,.0f}'.format(value | abs) }}{% endmacro %}
 <html lang="en">
 
@@ -16,13 +16,12 @@
     <header class="topbar">
         <div class="topbar-left">
             {{ brand() }}
-            <div class="topbar-context">{{ config.custom_name or config.strategy_name }}</div>
+            {{ strategy_menu(config.custom_name or config.strategy_name) }}
         </div>
 
         <nav class="tool-group" aria-label="Tools">
             {{ tool('chart', 'Leaderboard', "openModal('leaderboard-modal')") }}
             {{ tool('search', 'Search strategy', "openModal('search-modal')") }}
-            {{ config_menu() }}
             {{ tool('lock', 'Start lockdown', 'initLockdown()', 'accent') }}
             {{ tool('power', 'Shutdown', 'shutdownServer()', 'danger') }}
         </nav>

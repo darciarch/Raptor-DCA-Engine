@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{% from 'macros/ui.html' import head_assets, brand, history_modals %}
+{% from 'macros/ui.html' import head_assets, brand, strategy_menu, history_modals %}
 {% from 'macros/icons.html' import render_icons %}
 <html lang="en">
 
@@ -19,7 +19,7 @@
     <header class="topbar">
         <div class="topbar-left">
             {{ brand() }}
-            <div class="topbar-context">{{ title }}</div>
+            {{ strategy_menu(title) }}
         </div>
 
         <div class="topbar-right">

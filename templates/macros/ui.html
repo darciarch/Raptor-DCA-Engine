@@ -15,7 +15,7 @@
         <path d="M4 20l2.5-6M10.5 20l4-10M17 20l5-15"></path>
     </svg>
     <span class="brand-name">RaptorDCA Pro</span>
-    {% if show_version %}<span class="brand-version">v2.3</span>{% endif %}
+    {% if show_version %}<span class="brand-version">v2.6</span>{% endif %}
 </a>
 {% endmacro %}
 
@@ -23,10 +23,14 @@
 <button type="button" class="tool-icon {{ extra_class }}" onclick="{{ action }}" data-tooltip="{{ label }}" aria-label="{{ label }}">{{ icon(name) }}</button>
 {% endmacro %}
 
-{# Edit config düğmesi iki seçenekli küçük bir pencere açar; kapanması static/menu.js içinde #}
-{% macro config_menu() %}
+{# Strateji adı ve Edit config tek düğmedir; iki seçenekli küçük bir pencere açar. Kapanması static/menu.js içinde #}
+{% macro strategy_menu(name) %}
 <details class="menu">
-    <summary class="tool-icon" data-tooltip="Edit config" aria-label="Edit config">{{ icon('edit') }}</summary>
+    <summary class="strategy-button">
+        <span class="strategy-name">{{ name }}</span>
+        {{ icon('edit', 'icon-sm') }}
+        <span class="strategy-hint"><span>Edit config</span></span>
+    </summary>
     <div class="menu-panel">
         <button type="button" class="menu-item" onclick="editConfig()">
             {{ icon('settings') }}

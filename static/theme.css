@@ -157,15 +157,6 @@ p {
     font-weight: 500;
 }
 
-.topbar-context {
-    padding-left: 16px;
-    border-left: 1px solid var(--border-strong);
-    color: var(--text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .tool-group {
     display: flex;
     align-items: center;
@@ -225,6 +216,7 @@ p {
 /* --- Düğmeden açılan küçük pencere --- */
 .menu {
     position: relative;
+    min-width: 0; /* Uzun strateji adı üst çubuğu taşırmasın */
 }
 
 .menu > summary {
@@ -235,22 +227,79 @@ p {
     display: none;
 }
 
-.menu[open] > .tool-icon {
-    background: var(--surface-3);
-    color: var(--text);
+/* Strateji adı ile Edit config'i birleştiren düğme */
+.strategy-button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 12px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.25s, border-color 0.25s;
 }
 
-/* Pencere açıkken ipucu yazısı üstüne binmesin */
-.menu[open] > .tool-icon::after {
-    display: none;
+.strategy-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.strategy-button .icon {
+    color: var(--text-secondary);
+    transition: color 0.25s, transform 0.25s ease-out;
+}
+
+/* Kapalıyken genişliği sıfırdır; eksi boşluk, düğmenin sağındaki fazla aralığı kapatır */
+.strategy-hint {
+    display: grid;
+    flex: none;
+    grid-template-columns: 0fr;
+    margin-left: -8px;
+    color: var(--accent);
+    opacity: 0;
+    transition: grid-template-columns 0.25s ease-out, margin-left 0.25s ease-out, opacity 0.25s;
+}
+
+.strategy-hint > span {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.strategy-button:hover,
+.strategy-button:focus-visible,
+.menu[open] > .strategy-button {
+    background: var(--surface-3);
+    border-color: var(--accent);
+}
+
+.strategy-button:hover .icon,
+.strategy-button:focus-visible .icon,
+.menu[open] > .strategy-button .icon {
+    color: var(--accent);
+    transform: rotate(-12deg);
+}
+
+/* Dar ekranda yazıya yer yok; yalnızca renk ve kalem değişir */
+@media (min-width: 641px) {
+    .strategy-button:hover .strategy-hint,
+    .strategy-button:focus-visible .strategy-hint,
+    .menu[open] > .strategy-button .strategy-hint {
+        grid-template-columns: 1fr;
+        margin-left: 0;
+        opacity: 1;
+    }
 }
 
 .menu-panel {
     position: absolute;
     top: calc(100% + 8px);
-    right: 0;
+    left: 0;
     z-index: 200;
-    width: min(280px, calc(100vw - 126px)); /* Dar ekranda soldan taşmasın */
+    width: min(280px, calc(100vw - 62px)); /* Dar ekranda sağdan taşmasın */
     padding: 6px;
     background: var(--surface);
     border: 1px solid var(--border-strong);
@@ -771,10 +820,6 @@ select option {
 
     .topbar.brand-only .brand-name {
         display: inline;
-    }
-
-    .topbar-context {
-        padding-left: 12px;
     }
 
     .tool-group {

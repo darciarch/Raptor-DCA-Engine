@@ -42,11 +42,11 @@ pip install flask pandas numpy yfinance plotly apscheduler
 python run.py
 ```
 
-The browser opens the report at `http://127.0.0.1:5000/report`, which is the home page. It shows the last strategy you ran. On first start it runs `BTC DCA Example`, a sample strategy included in `configs/`.
+The browser opens the report at `http://127.0.0.1:5000/report`, which is the home page. It shows the last strategy you ran. On first start it runs `example`, a sample strategy included in `configs/`.
 
 > **Note:** If port 5000 is already in use, `run.py` force-stops the process that is using it. Close anything important on that port first.
 
-1. In the report, choose the pencil icon, then **Start page**. To change the strategy you are looking at, choose **Edit config** instead and continue with step 3.
+1. In the report, choose the strategy name in the top bar, then **Start page**. To change the strategy you are looking at, choose **Edit config** instead and continue with step 3.
 2. Choose **Create new strategy**, or load a saved one.
 3. Enter a Yahoo Finance ticker such as `BTC-USD` or `SPY`, and set the modules.
 4. Name the strategy and choose **Save and continue**.

@@ -21,7 +21,7 @@ LAST_CONTEXT = {}
 REPORT_LOCK = Lock()
 
 # Geçmiş boşken ana sayfada açılan strateji (configs/ klasöründeki dosyanın adı)
-EXAMPLE_STRATEGY = "BTC DCA Example"
+EXAMPLE_STRATEGY = "example"
 
 # Initialize DB and Scheduler
 init_db()

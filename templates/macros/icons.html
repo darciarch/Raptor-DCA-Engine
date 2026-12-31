@@ -1,9 +1,8 @@
-{% from 'macros/ui.html' import tool, config_menu %}
+{% from 'macros/ui.html' import tool %}
 {% macro render_icons(active_page='none') %}
 <div class="tool-group">
     {{ tool('chart', 'Leaderboard', "openModal('leaderboard-modal')") }}
     {{ tool('search', 'Search strategy', "openModal('search-modal')") }}
-    {{ config_menu() }}
     {{ tool('home', 'Home', 'goHome()', 'active-glow' if active_page == 'home' else '') }}
     {{ tool('lock', 'Lockdown dashboard', 'goToLockdown()') }}
     {{ tool('power', 'Shutdown', 'shutdownServer()', 'danger') }}

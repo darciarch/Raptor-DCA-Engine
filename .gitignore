@@ -5,11 +5,17 @@ __pycache__/
 
 # Databases
 *.db
+*.db-wal
+*.db-shm
 *.sqlite3
 RaptorDCA Pro/db_data/*.db
 
+# Saved strategies (only the example is shared)
+configs/*
+!configs/example.json
+
 # Results
-RaptorDCA Pro/results/
+results/
 *.log
 
 # System Files
@@ -21,3 +27,6 @@ RaptorDCA Pro/results/
 venv/
 env/
 .env
+
+# Claude Code
+CLAUDE.md

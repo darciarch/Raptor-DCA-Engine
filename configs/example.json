@@ -25,10 +25,9 @@
     "enable_harvest": true,
     "harvest_step": 0.1,
     "harvest_sell_pct": 0.05,
-    "strategy": "undefined",
-    "allow_negative_cash": "true",
-    "custom_name": "a",
-    "mc_runs": "50",
-    "strategy_name": "a",
-    "_base_strategy": "undefined"
+    "custom_name": "example",
+    "mc_runs": 50,
+    "allow_negative_cash": true,
+    "strategy_name": "example",
+    "_strategy": "Universal Strategy"
 }
