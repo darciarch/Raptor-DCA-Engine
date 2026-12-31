@@ -26,6 +26,11 @@ def create_session():
     except Exception as e:
         return jsonify({'status': 'error', 'error': str(e)}), 500
 
+@lockdown_bp.route('/check_active', methods=['POST'])
+def check_active():
+    sessions = lockdown_service.find_active_sessions(request.json.get('result_id'))
+    return jsonify({'exists': bool(sessions), 'sessions': sessions})
+
 @lockdown_bp.route('/<session_id>/summary')
 def get_summary(session_id):
     data = lockdown_service.get_session_details(session_id)
@@ -121,3 +126,9 @@ def handle_settings():
 def delete_session(session_id):
     lockdown_service.delete_session_data(session_id)
     return jsonify({'status': 'success'})
+
+@lockdown_bp.route('/delete_backtest/<result_id>', methods=['POST'])
+def delete_backtest(result_id):
+    lockdown_service.delete_backtest(result_id)
+    return jsonify({'status': 'success'})
+

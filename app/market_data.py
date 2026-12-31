@@ -86,7 +86,8 @@ class MarketDataFetcher:
             if df["date"].dt.tz is not None:
                 df["date"] = df["date"].dt.tz_convert(timezone.utc).dt.tz_localize(None)
                 
-            df = df.sort_values("date")
+            # Yahoo bazen son günü fiyatsız gönderir
+            df = df.dropna(subset=["close"]).sort_values("date")
             return df
         except Exception as e:
             log_event(self.session_id, f"Fetch Error: {e}", "ERROR")
@@ -102,7 +103,7 @@ class MarketDataFetcher:
             
             # Handle MultiIndex/Series
             if 'Close' in rt_df.columns:
-                close_val = rt_df['Close'].iloc[-1]
+                close_val = rt_df['Close'].dropna().iloc[-1]
             elif 'close' in rt_df.columns:
                 close_val = rt_df['close'].iloc[-1]
             else:

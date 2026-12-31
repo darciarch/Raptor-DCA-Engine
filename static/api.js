@@ -69,11 +69,13 @@ export const API = {
     },
 
     async syncSession(sessionId) {
-        await fetch(`/lockdown/${sessionId}/sync`, { method: 'POST' });
+        const res = await fetch(`/lockdown/${sessionId}/sync`, { method: 'POST' });
+        if (!res.ok) throw new Error('Sync failed');
     },
 
     async syncAllSessions() {
-        await fetch('/lockdown/sync_all', { method: 'POST' });
+        const res = await fetch('/lockdown/sync_all', { method: 'POST' });
+        if (!res.ok) throw new Error('Sync failed');
     },
 
     async adjustBalance(sessionId, amount, type) {
@@ -92,5 +94,10 @@ export const API = {
     async deleteSession(sessionId) {
         const res = await fetch(`/lockdown/delete/${sessionId}`, { method: 'POST' });
         return res.ok;
+    },
+
+    async deleteBacktest(resultId) {
+        const res = await fetch(`/lockdown/delete_backtest/${resultId}`, { method: 'POST' });
+        if (!res.ok) throw new Error(`Delete failed (${res.status})`);
     }
 };

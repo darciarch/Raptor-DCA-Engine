@@ -4,13 +4,13 @@ import { Settings } from './settings.js';
 export const UI = {
     formatCurrency(val) {
         if (val === undefined || val === null) return '$0.00';
-        return '$' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return (val < 0 ? '-$' : '$') + Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     },
 
     renderSessionHeader(s, settings = null) {
         const prefs = settings || Settings.get();
         document.getElementById('s-name').innerText = s.strategy_name;
-        document.getElementById('s-capital').innerText = this.formatCurrency(s.current_capital);
+        document.getElementById('s-capital').innerText = this.formatCurrency(s.equity);
         document.getElementById('s-last-price').innerText = s.last_updated ? new Date(s.last_updated).toLocaleString() : '-';
 
         // SSOT: Backend sends pre-calculated status text and color class
@@ -44,7 +44,7 @@ export const UI = {
             .map(([k, v]) => `${k}: ${v.toFixed(6)} (${this.formatCurrency(v * lastPrice)})`)
             .join(' ');
         const hEl = document.getElementById('s-holdings');
-        hEl.innerText = hText || '100% Cash';
+        hEl.innerText = hText ? `${hText}, cash: ${this.formatCurrency(s.current_capital)}` : '100% Cash';
         hEl.className = hText ? 'monospace text-green' : 'monospace text-muted';
     },
 
@@ -88,7 +88,7 @@ export const UI = {
     renderTrades(trades) {
         const tBody = document.getElementById('trade-body');
         if (!trades || trades.length === 0) {
-            tBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:#666;">No trades recorded yet.</td></tr>';
+            tBody.innerHTML = '<tr><td colspan="6" class="empty">No trades recorded yet.</td></tr>';
             return;
         }
 
@@ -106,7 +106,7 @@ export const UI = {
                     <td class="text-muted monospace">${new Date(iso).toLocaleString()}</td>
                     <td><span class="${typeClass}">${t.type}</span></td>
                     <td class="monospace">${t.ticker}</td>
-                    <td class="monospace">$${t.price.toFixed(2)}</td>
+                    <td class="monospace">${this.formatCurrency(t.price)}</td>
                     <td class="monospace">${t.amount.toFixed(4)}</td>
                     <td class="monospace text-bright">${this.formatCurrency(total)}</td>
                 </tr>
@@ -119,7 +119,7 @@ export const UI = {
         if (!lBody) return;
 
         if (!logs || logs.length === 0) {
-            lBody.innerHTML = '<div style="text-align:center; padding:20px; color:#666;">No logs.</div>';
+            lBody.innerHTML = '<div class="list-message">No logs.</div>';
             return;
         }
 
@@ -134,7 +134,7 @@ export const UI = {
 
             return `<div class="log-line ${colorClass}">
                 <span class="log-time">[${new Date(iso).toLocaleTimeString()}]</span>
-                <span class="log-msg">${sessId}${l.message}</span>
+                <span class="log-msg">${sessId}${escapeHtml(l.message)}</span>
             </div>`;
         }).join('');
     },
@@ -144,7 +144,7 @@ export const UI = {
         if (!tbody) return;
 
         if (strategies.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-muted);">No active strategies. Start one from Backtest History.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="empty">No active strategies. Start one from Backtest History.</td></tr>';
             return;
         }
 
@@ -155,23 +155,18 @@ export const UI = {
             let statusHtml = s.status_html || '<span class="text-muted">-</span>';
 
             const rowActive = activeId && activeId === s.id;
-            const baseStyle = 'cursor:pointer; transition:background 0.2s;';
-            const activeStyle = rowActive ? 'background:rgba(16,185,129,0.1);' : 'background:transparent;';
             return `
-            <tr onclick="window.loadSession('${s.id}')" style="${baseStyle} ${activeStyle}"
-                onmouseover="this.style.background='rgba(255,255,255,0.05)'"
-                onmouseout="this.style.background='${rowActive ? 'rgba(16,185,129,0.1)' : 'transparent'}'"
-                class="${rowActive ? 'active' : ''}">
-                <td class="session-name">${s.strategy_name}</td>
-                <td class="monospace text-bright">${this.formatCurrency(s.current_capital)}</td>
+            <tr onclick="window.loadSession('${s.id}')" class="${rowActive ? 'active' : ''}">
+                <td class="session-name">${escapeHtml(s.strategy_name)}</td>
+                <td class="monospace text-bright">${this.formatCurrency(s.equity)}</td>
                 <td class="monospace ${pnlClass}">
                     ${this.formatCurrency(s.net_pnl)} (${(s.net_pnl_pct * 100).toFixed(2)}%)
                 </td>
-                <td class="monospace text-red">${(s.drawdown * 100).toFixed(2)}%</td>
-                <td class="monospace" style="font-size:0.75rem;">${statusHtml}</td>
+                <td class="monospace">${(s.drawdown * 100).toFixed(2)}%</td>
+                <td class="monospace">${statusHtml}</td>
                 <td>
                     <button class="btn-xs" onclick="event.stopPropagation(); window.loadSession('${s.id}')">View</button>
-                    <button class="btn-xs" style="color:var(--danger); border-color:var(--danger);"
+                    <button class="btn-xs danger"
                         onclick="event.stopPropagation(); window.deleteSession('${s.id}')">Stop</button>
                 </td>
             </tr>
@@ -179,14 +174,36 @@ export const UI = {
         }).join('');
     },
 
+    renderSidebarSessions(strategies, activeId = null) {
+        const list = document.getElementById('session-list');
+        if (strategies.length === 0) {
+            list.innerHTML = '<p class="sidebar-empty">No active sessions.</p>';
+            return;
+        }
+
+        list.innerHTML = strategies.map(s => `
+            <div class="session-item ${s.id === activeId ? 'active' : ''}" data-id="${s.id}" onclick="loadSession('${s.id}')">
+                <div class="session-main">
+                    <div class="session-name">${escapeHtml(s.strategy_name)}</div>
+                    <div class="session-meta">
+                        <span>${this.formatCurrency(s.equity)}</span>
+                        ${s.status_html}
+                    </div>
+                </div>
+                <button type="button" class="item-close" aria-label="Stop and delete session"
+                    onclick="event.stopPropagation(); deleteSession('${s.id}')"><svg class="icon icon-sm" aria-hidden="true"><use href="/static/icons.svg#close"></use></svg></button>
+            </div>`).join('');
+    },
+
     updateGlobalStats(summary, chartData, mode, timeRange) {
         if (!summary) return;
 
         const currentVal = summary.current_equity;
         const totalPnl = summary.total_pnl;
-        const allTimeHigh = chartData && chartData.length
-            ? Math.max(...chartData.map(d => Number(mode === 'value' ? (d.total_equity || 0) : (d.total_pnl || 0))))
-            : (mode === 'value' ? currentVal : totalPnl);
+        const allTimeHigh = Math.max(
+            mode === 'value' ? currentVal : totalPnl,
+            ...(chartData || []).map(d => Number(mode === 'value' ? (d.total_equity || 0) : (d.total_pnl || 0)))
+        );
 
         // Big Number
         if (mode === 'value') {
@@ -216,11 +233,13 @@ export const UI = {
             const startPoint = chartData.find(d => new Date(d.date) >= startTime);
 
             if (startPoint) {
-                const startVal = mode === 'value' ? startPoint.total_equity : startPoint.total_pnl;
-                const current = mode === 'value' ? currentVal : totalPnl;
+                // Dönem içinde yatırılan para kazanç sayılmaz; değişim kâr/zarar üzerinden hesaplanır
+                const startDeposits = startPoint.total_equity - startPoint.total_pnl;
+                const added = Math.max(summary.net_deposits - startDeposits, 0);
+                const capital = startPoint.total_equity + added;
 
-                changeVal = current - startVal;
-                changePct = startVal !== 0 ? (changeVal / Math.abs(startVal)) * 100 : 0;
+                changeVal = totalPnl - startPoint.total_pnl;
+                changePct = capital > 0 ? (changeVal / capital) * 100 : 0;
             }
         }
 

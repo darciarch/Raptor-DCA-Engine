@@ -1,0 +1,448 @@
+/* lockdown.css - Lockdown paneli */
+
+body {
+    overflow: hidden;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: 264px minmax(0, 1fr);
+    height: 100vh;
+}
+
+/* --- Kenar çubuğu --- */
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+}
+
+.sidebar-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 56px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.sidebar-title .icon {
+    color: var(--accent);
+}
+
+#sidebar-content {
+    flex: 1;
+    padding: 20px 12px;
+    overflow-y: auto;
+}
+
+.sidebar-label {
+    padding: 0 8px;
+    margin-bottom: 8px;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+#backtest-list,
+#session-list {
+    display: grid;
+    gap: 2px;
+}
+
+#session-list {
+    margin-bottom: 24px;
+}
+
+.sidebar-empty {
+    padding: 4px 8px;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.session-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.session-item:hover {
+    background: var(--surface-2);
+}
+
+.session-item.active {
+    background: var(--accent-soft);
+}
+
+.session-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.session-name {
+    font-weight: 500;
+}
+
+.session-item .session-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.session-meta {
+    display: flex;
+    gap: 10px;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.item-close {
+    display: inline-flex;
+    padding: 6px;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.item-close:hover {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+#sidebar-footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid var(--border);
+}
+
+/* --- Ana alan ---
+   JS bu alanı bazen "block" bazen "flex" yapıyor; boşluklar ikisinde de çalışsın diye margin ile veriliyor */
+.main-content {
+    display: block;
+    padding: 24px;
+    overflow-y: auto;
+}
+
+#empty-view {
+    flex-direction: column;
+}
+
+.main-content > * + * {
+    margin-top: 16px;
+}
+
+.view-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.card-title {
+    margin-bottom: 12px;
+}
+
+/* --- Genel bakış --- */
+.global-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.global-figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+}
+
+.global-figure .stat-value {
+    font-size: 32px;
+}
+
+.global-max {
+    text-align: right;
+}
+
+#global-max-val {
+    margin-top: 4px;
+    color: var(--text-secondary);
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.chart-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 20px 0 12px;
+}
+
+#global-chart {
+    width: 100%;
+    height: 320px;
+}
+
+.strategies-table tbody tr {
+    cursor: pointer;
+}
+
+.strategies-table tbody tr.active td {
+    background: var(--accent-soft);
+}
+
+/* Sayı sütunları sağa yaslı */
+.strategies-table :is(th, td):nth-child(n + 2):nth-child(-n + 4),
+.trades-table :is(th, td):nth-child(n + 4) {
+    text-align: right;
+}
+
+.strategies-table :is(th, td):nth-child(5) {
+    padding-left: 32px;
+}
+
+.strategies-table :is(th, td):last-child:not(.empty) {
+    text-align: right;
+}
+
+.data-table td.empty {
+    text-align: center;
+}
+
+/* --- Oturum ayrıntısı --- */
+.back-btn {
+    padding: 0 8px;
+    margin-left: -8px;
+}
+
+.back-btn + .view-head {
+    margin-top: 4px;
+}
+
+.session-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    margin-top: 6px;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.session-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.action-divider {
+    width: 1px;
+    height: 20px;
+    background: var(--border-strong);
+}
+
+.dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.dot.up {
+    background: var(--accent);
+}
+
+.dot.down {
+    background: var(--danger);
+}
+
+.stat-pair {
+    display: flex;
+    gap: 16px;
+}
+
+#lockdown-chart {
+    width: 100%;
+    height: 340px;
+}
+
+.bottom-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+    gap: 16px;
+}
+
+.trades-table {
+    font-size: 13px;
+}
+
+.trades-table :is(th, td) {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+.trades-scroll {
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+/* --- İşlem etiketleri --- */
+.badge-info,
+.badge-buy,
+.badge-sell,
+.badge-deposit,
+.badge-withdraw {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.badge-info {
+    background: var(--surface-3);
+    color: var(--text-secondary);
+}
+
+.badge-buy {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.badge-sell {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.badge-deposit {
+    background: var(--info-soft);
+    color: var(--info);
+}
+
+.badge-withdraw {
+    background: var(--warning-soft);
+    color: var(--warning);
+}
+
+/* --- Kayıtlar --- */
+.log-container {
+    height: 240px;
+    padding: 12px;
+    overflow-y: auto;
+    background: var(--bg);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+
+#log-body {
+    height: 300px;
+}
+
+.log-line {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 4px;
+}
+
+.log-time {
+    flex: none;
+    color: var(--text-muted);
+}
+
+.log-msg {
+    overflow-wrap: anywhere;
+}
+
+/* --- Ayarlar --- */
+.settings-content {
+    max-width: 420px;
+}
+
+.settings-body {
+    display: grid;
+    gap: 18px;
+}
+
+.settings-body select {
+    margin-top: 6px;
+}
+
+.check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.settings-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* Canlı bağlantı göstergesi (Ayarlar'dan açılır) */
+.glow-animation {
+    animation: glow-pulse 2s infinite;
+}
+
+@keyframes glow-pulse {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+@media (max-width: 1100px) {
+    .bottom-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 800px) {
+    body {
+        overflow: auto;
+    }
+
+    .grid {
+        grid-template-columns: minmax(0, 1fr);
+        height: auto;
+    }
+
+    .sidebar {
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    #sidebar-content {
+        max-height: 260px;
+    }
+
+    .main-content {
+        padding: 20px 12px 40px;
+        overflow: visible;
+    }
+
+    .main-content .card {
+        padding: 14px;
+    }
+
+    .global-max {
+        text-align: left;
+    }
+}

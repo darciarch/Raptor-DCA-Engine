@@ -1,81 +1,121 @@
 # RaptorDCA Pro
 
-**RaptorDCA Pro** is an advanced cryptocurrency strategy backtesting and simulation platform designed for high-precision Dollar Cost Averaging (DCA), Grid simulations, and custom algorithmic trading strategies. It features a modern web-based interface, Monte Carlo simulations, and a robust backtesting engine.
+RaptorDCA Pro is a local web application for backtesting Dollar Cost Averaging (DCA) and grid strategies. DCA means buying in small steps over time instead of all at once. You set the buying and selling rules, run them against five years of daily prices, and read the result as charts and metrics. A strategy can then be followed on current prices in the Lockdown dashboard. Its trades are simulated; no orders are sent to an exchange.
 
-## 🚀 Key Features
+## Contents
 
-*   **Advanced Backtesting Engine:** Test your strategies against historical market data with precision.
-*   **Web-Based Interface:** Fully interactive dashboard built with Flask for configuring and running simulations.
-*   **Monte Carlo Simulations:** Run thousands of simulations to stress-test your strategy against random variations (`app/monte_carlo.py`).
-*   **Custom Strategy Support:** Modular strategy system allowing for custom implementations (`app/strategies/`).
-*   **Detailed Analytics:**
-    *   **Visual Reports:** Interactive charts for Portfolio Value, Drawdown, and Returns distribution.
-    *   **Metrics:** CAGR, Max Drawdown, Sharpe Ratio, and more.
-*   **Lockdown Manager:** Integrated risk management and system state monitoring (`app/lockdown.py`).
-*   **Strategy Configuration:** Save and load strategy parameters via JSON configuration files.
-*   **Leaderboard & History:** Track and compare the performance of different strategy runs.
+- [Features](#features)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Strategy modules](#strategy-modules)
+- [Data and configuration](#data-and-configuration)
+- [Project structure](#project-structure)
+- [Technology](#technology)
+- [Disclaimer](#disclaimer)
 
-## 🛠 Technology Stack
+## Features
 
-*   **Core:** Python 3.x
-*   **Web Framework:** Flask
-*   **Data Analysis:** Pandas, NumPy
-*   **Market Data:** Yahoo Finance (via `yfinance`)
-*   **Database:** SQLite (for session storage and result history)
-*   **Visualization:** Matplotlib / JSON-based plotting for frontend
+| Area | What it does |
+| --- | --- |
+| Strategy builder | Turns each strategy module on or off, sets its values and saves the setup as a JSON file. |
+| Backtest report | Shows final value, money put in, net profit and maximum drawdown, with charts for portfolio value, drawdown and monthly returns. |
+| Performance metrics | Compares CAGR, volatility, Sharpe, Sortino and Calmar ratios, win rate and more across several time windows. |
+| Monte Carlo analysis | Reshuffles the strategy's daily returns up to 1,000 times to show the range of possible outcomes. |
+| Leaderboard and history | Lists past runs so they can be compared, searched and run again. |
+| Lockdown dashboard | Follows simulated sessions on current prices, with trades, deposits, withdrawals and system logs. |
 
-## 📦 Installation
+## Installation
 
-1.  **Clone the repository:**
-    ```bash
-    git clone <repository-url>
-    cd "RaptorDCA Pro"
-    ```
+Python 3 is required.
 
-2.  **Install Dependencies:**
-    It is recommended to use a virtual environment.
-    ```bash
-    python -m venv venv
-    source venv/bin/activate  # On Windows: venv\Scripts\activate
-    pip install flask pandas numpy yfinance matplotlib requests
-    ```
+```bash
+git clone https://github.com/darciarch/Raptor-DCA-Engine
+cd Raptor-DCA-Engine
+python3 -m venv venv
+source venv/bin/activate   # Windows: venv\Scripts\activate
+pip install flask pandas numpy yfinance plotly apscheduler
+```
 
-##  ▶️ Usage
+## Usage
 
-1.  **Start the Application:**
-    Run the entry point script. The application will automatically attempt to open your default web browser.
-    ```bash
-    python run.py
-    ```
+```bash
+python run.py
+```
 
-2.  **Access the Dashboard:**
-    If the browser doesn't open automatically, navigate to:
-    `http://127.0.0.1:5000`
+The browser opens the report at `http://127.0.0.1:5000/report`, which is the home page. It shows the last strategy you ran. On first start it runs `BTC DCA Example`, a sample strategy included in `configs/`.
 
-3.  **Run a Simulation:**
-    *   Select a **Strategy** from the dropdown menu.
-    *   Enter a **Ticker** symbol (e.g., `BTC-USD`).
-    *   Configure parameters (Initial Investment, DCA Multiplier, Take Profit, etc.).
-    *   Click **Run Backtest**.
+> **Note:** If port 5000 is already in use, `run.py` force-stops the process that is using it. Close anything important on that port first.
 
-4.  **View Reports:**
-    Once the simulation is complete, you will be redirected to a detailed report page showing the performance metrics and charts.
+1. In the report, choose the pencil icon, then **Start page**. To change the strategy you are looking at, choose **Edit config** instead and continue with step 3.
+2. Choose **Create new strategy**, or load a saved one.
+3. Enter a Yahoo Finance ticker such as `BTC-USD` or `SPY`, and set the modules.
+4. Name the strategy and choose **Save and continue**.
+5. Set the number of Monte Carlo runs (0 skips the step) and choose **Start backtest**.
+6. Read the report. Click a chart to zoom with the scroll wheel, or open it in fullscreen.
 
-## ⚙️ Configuration
+To follow the strategy on current prices, choose the lock icon in the report and enter a starting capital.
 
-*   **Strategies:** Located in `app/strategies/`. You can extend the `Strategy` class in `app/core.py` to create new strategies.
-*   **Configs:** Saved strategy configurations are stored in `configs/` as JSON files.
-*   **Database:** System data is stored in `db_data/lockdown.db`.
+## Strategy modules
 
-## 📁 Project Structure
+All modules run inside one engine, `UniversalStrategy`, and can be combined.
 
-*   `app/core.py`: Core trading engine and base classes.
-*   `app/web.py`: Flask web server routes.
-*   `app/strategies/`: Strategy implementations.
-*   `app/services/`: Business logic services (Backtesting, etc.).
-*   `app/visualizer.py`: Chart generation logic.
-*   `run.py`: Application entry point.
+| Module | Behaviour |
+| --- | --- |
+| Core settings | Ticker, take profit, stop loss, trailing stop and DCA multiplier. |
+| Initial Investment | Splits a lump sum into parts and invests them on a monthly schedule. |
+| Drawdown Buys | Buys more when the price falls past set thresholds. |
+| Adaptive Grid | Keeps buying in steps as the price drops. |
+| Harvesting | Sells a share of the position as the price rises. |
 
-## ⚠️ Disclaimer
+To add a module, write its class in `strategies/components.py` and connect it in `strategies/universal.py`. The parameters it returns from `get_parameters()` appear in the strategy builder automatically.
 
-This software is for educational and research purposes only. Do not use it as financial advice. Trading cryptocurrencies involves significant risk.
+## Data and configuration
+
+| Path | Content |
+| --- | --- |
+| `configs/` | Saved strategies, one JSON file each. |
+| `db_data/lockdown.db` | SQLite database with sessions, trades, logs and backtest history. Created on first start. |
+| `results/history.json` | Copy of the backtest history in JSON. |
+
+Prices are downloaded from Yahoo Finance on every run, so an internet connection is required. The charts and fonts are also loaded from the internet.
+
+## Project structure
+
+```text
+run.py                    Entry point
+app/
+  web.py                  Pages, configuration and history routes
+  core.py                 Backtest engine and strategy base class
+  metrics.py              Performance metrics
+  monte_carlo.py          Monte Carlo simulation
+  visualizer.py           Charts and report tables
+  lockdown.py             Live session engine
+  lockdown_routes.py      Lockdown routes
+  market_data.py          Price data preparation
+  database.py             Database connection and tables
+  repository.py           Database queries
+  services/               Backtest workflow
+strategies/
+  universal.py            Main strategy
+  components.py           Strategy modules
+templates/                HTML pages and shared macros
+static/
+  theme.css               Shared colours and components
+  home.css                Start page and strategy builder
+  report.css              Report and fullscreen charts
+  lockdown.css            Lockdown dashboard
+  icons.svg               Icon set
+  *.js                    Browser code
+configs/                  Saved strategies
+db_data/                  Database folder
+```
+
+To change the look of every page at once, edit the variables at the top of `static/theme.css`. The chart colours used by the report are defined at the top of `app/visualizer.py`.
+
+## Technology
+
+Python, Flask, pandas, NumPy, Plotly, yfinance, APScheduler and SQLite. The interface is plain HTML, CSS and JavaScript, with no build step.
+
+## Disclaimer
+
+This software is for educational and research purposes only and is not financial advice. Trading cryptocurrencies involves significant risk.

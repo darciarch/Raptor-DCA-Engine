@@ -1,4 +1,6 @@
 <!DOCTYPE html>
+{% from 'macros/ui.html' import head_assets, icon, brand, tool, config_menu, history_modals %}
+{% macro money(value) %}{{ '-' if value < 0 }}${{ '{:,.0f}'.format(value | abs) }}{% endmacro %}
 <html lang="en">
 
 <head>
@@ -6,711 +8,137 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Backtest Report: {{ title }}</title>
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg-color: #0a0a0a;
-            --card-bg: rgba(30, 30, 30, 0.6);
-            --border-color: rgba(255, 255, 255, 0.1);
-            --accent-color: #00ff88;
-            --text-color: #e0e0e0;
-            --text-muted: #888;
-            --glass-border: 1px solid rgba(255, 255, 255, 0.08);
-            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
-        }
-
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            font-family: 'Inter', sans-serif;
-            overflow-x: hidden;
-            background-image: radial-gradient(circle at 50% 0%, #1a1a1a 0%, #0a0a0a 100%);
-        }
-
-        /* Top Bar */
-        .top-bar {
-            background: rgba(10, 10, 10, 0.8);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            padding: 0 24px;
-            border-bottom: var(--glass-border);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            position: sticky;
-            top: 0;
-            z-index: 1000;
-            height: 60px;
-        }
-
-        .title {
-            font-size: 18px;
-            font-weight: 700;
-            color: var(--accent-color);
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            letter-spacing: -0.5px;
-        }
-
-        .title span {
-            font-size: 13px;
-            color: var(--text-muted);
-            font-weight: 500;
-            background: rgba(255, 255, 255, 0.05);
-            padding: 4px 8px;
-            border-radius: 6px;
-        }
-
-        /* Controls */
-        .controls {
-            display: flex;
-            gap: 12px;
-            align-items: center;
-        }
-
-        .btn {
-            background: rgba(0, 255, 136, 0.1);
-            color: var(--accent-color);
-            border: 1px solid rgba(0, 255, 136, 0.2);
-            padding: 8px 16px;
-            border-radius: 8px;
-            font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            font-size: 13px;
-            transition: all 0.2s ease;
-        }
-
-        .btn:hover {
-            background: rgba(0, 255, 136, 0.2);
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(0, 255, 136, 0.1);
-        }
-
-        .btn-danger {
-            background: rgba(255, 51, 102, 0.1);
-            color: #ff3366;
-            border-color: rgba(255, 51, 102, 0.2);
-        }
-
-        .btn-danger:hover {
-            background: rgba(255, 51, 102, 0.2);
-            box-shadow: 0 4px 12px rgba(255, 51, 102, 0.1);
-        }
-
-        /* Graph Controls Toolbar */
-        .graph-toolbar {
-            display: flex;
-            gap: 8px;
-            background: rgba(255, 255, 255, 0.05);
-            padding: 4px;
-            border-radius: 8px;
-            border: var(--glass-border);
-            margin-right: 20px;
-        }
-
-        .tool-icon {
-            width: 32px;
-            height: 32px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 6px;
-            cursor: pointer;
-            color: var(--text-muted);
-            transition: all 0.2s;
-            font-size: 16px;
-        }
-
-        .tool-icon:hover {
-            background: rgba(255, 255, 255, 0.1);
-            color: #fff;
-        }
-
-        .tool-icon.active {
-            background: var(--accent-color);
-            color: #000;
-        }
-
-        /* Tooltips */
-        .tool-icon {
-            position: relative;
-        }
-
-        .tool-icon:hover::after {
-            content: attr(data-tooltip);
-            position: absolute;
-            bottom: -35px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(10, 10, 10, 0.9);
-            color: #fff;
-            padding: 6px 10px;
-            border-radius: 6px;
-            font-size: 11px;
-            white-space: nowrap;
-            pointer-events: none;
-            z-index: 1000;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-            opacity: 0;
-            animation: fadeIn 0.2s forwards;
-        }
-
-        @keyframes fadeIn {
-            to {
-                opacity: 1;
-                transform: translateX(-50%) translateY(-5px);
-            }
-        }
-
-        /* Active Chart Indicator */
-        .chart-canvas.active {
-            border: 2px solid var(--accent-color);
-            box-shadow: 0 0 20px rgba(0, 255, 136, 0.15);
-        }
-
-        /* Main Layout */
-        .container {
-            display: flex;
-            flex-direction: column;
-            min-height: 100vh;
-            max-width: 1600px;
-            margin: 0 auto;
-            width: 100%;
-        }
-
-        /* Chart Section */
-        .chart-section {
-            width: 100%;
-            padding: 20px;
-            box-sizing: border-box;
-        }
-
-        .chart-grid {
-            display: flex;
-            flex-direction: column;
-            gap: 24px;
-        }
-
-        .chart-card {
-            position: relative;
-            background: var(--card-bg);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border: var(--glass-border);
-            border-radius: 16px;
-            padding: 20px;
-            box-shadow: var(--glass-shadow);
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
-        }
-
-        .chart-card:hover {
-            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
-            border-color: rgba(255, 255, 255, 0.15);
-        }
-
-        .chart-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 15px;
-            padding: 0 10px;
-        }
-
-        .chart-title {
-            font-size: 15px;
-            font-weight: 600;
-            color: var(--text-color);
-            letter-spacing: 0.5px;
-        }
-
-        .chart-canvas {
-            width: 100%;
-            height: 500px;
-            /* Increased height */
-            border-radius: 8px;
-            overflow: hidden;
-        }
-
-        /* Range Overlay */
-        .range-overlay {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .range-overlay label {
-            color: var(--text-muted);
-            font-size: 12px;
-            font-weight: 500;
-        }
-
-        .range-overlay input {
-            background: rgba(0, 0, 0, 0.3);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            color: #fff;
-            padding: 6px 10px;
-            border-radius: 6px;
-            font-size: 12px;
-            font-family: 'Inter', sans-serif;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-
-        .range-overlay input:focus {
-            border-color: var(--accent-color);
-        }
-
-        /* Maximize Icon */
-        .chart-maximize {
-            width: 28px;
-            height: 28px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            color: var(--text-muted);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 6px;
-            text-decoration: none;
-            font-size: 14px;
-            transition: all 0.2s;
-        }
-
-        .chart-maximize:hover {
-            background: var(--accent-color);
-            color: #000;
-            border-color: var(--accent-color);
-        }
-
-        /* Metrics Section */
-        .metrics-section {
-            padding: 0 20px 40px 20px;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 24px;
-        }
-
-        .metric-block {
-            background: var(--card-bg);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            padding: 24px;
-            border-radius: 16px;
-            border: var(--glass-border);
-            box-shadow: var(--glass-shadow);
-        }
-
-        h2 {
-            margin-top: 0;
-            color: var(--accent-color);
-            font-size: 18px;
-            margin-bottom: 24px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        h2::before {
-            content: '';
-            display: block;
-            width: 4px;
-            height: 18px;
-            background: var(--accent-color);
-            border-radius: 2px;
-        }
-
-        /* Tables */
-        table {
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
-            font-size: 14px;
-        }
-
-        th,
-        td {
-            padding: 14px 16px;
-            text-align: left;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-        }
-
-        th {
-            background-color: rgba(255, 255, 255, 0.03);
-            font-weight: 600;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            font-size: 11px;
-            letter-spacing: 1px;
-        }
-
-        th:first-child {
-            border-top-left-radius: 8px;
-        }
-
-        th:last-child {
-            border-top-right-radius: 8px;
-        }
-
-        tr:last-child td {
-            border-bottom: none;
-        }
-
-        tr:hover td {
-            background-color: rgba(255, 255, 255, 0.02);
-        }
-
-        .metric-name {
-            font-weight: 500;
-            color: var(--text-color);
-        }
-
-        .positive {
-            color: var(--accent-color);
-            font-weight: 600;
-        }
-
-        .negative {
-            color: #ff3366;
-            font-weight: 600;
-        }
-
-        /* Metrics Controls */
-        .metrics-controls {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-            background: rgba(0, 0, 0, 0.2);
-            padding: 6px 10px;
-            border-radius: 8px;
-            border: 1px solid rgba(255, 255, 255, 0.05);
-        }
-
-        /* Guide */
-        .guide-box {
-            grid-column: span 2;
-            background: rgba(0, 255, 136, 0.05);
-            padding: 20px;
-            border-radius: 12px;
-            font-size: 14px;
-            line-height: 1.6;
-            color: #ccc;
-            border: 1px solid rgba(0, 255, 136, 0.1);
-            display: flex;
-            gap: 20px;
-            align-items: center;
-        }
-
-        .guide-icon {
-            font-size: 24px;
-            color: var(--accent-color);
-        }
-
-        /* Scrollbar */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-
-        ::-webkit-scrollbar-track {
-            background: #0a0a0a;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background: #333;
-            border-radius: 4px;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: #555;
-        }
-
-        #debug-panel {
-            position: fixed;
-            bottom: 60px;
-            /* Moved up slightly */
-            right: 20px;
-            background: rgba(0, 0, 0, 0.8);
-            border: 1px solid var(--accent-color);
-            padding: 15px;
-            border-radius: 8px;
-            font-family: monospace;
-            font-size: 12px;
-            color: #fff;
-            z-index: 9999;
-            pointer-events: none;
-            display: none;
-        }
-
-        .debug-toggle-container {
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            /* Aligned to right */
-            z-index: 10000;
-            background: rgba(0, 0, 0, 0.5);
-            padding: 5px 10px;
-            border-radius: 5px;
-            font-size: 12px;
-        }
-
-        /* Full Width for Metrics */
-        .metrics-section {
-            display: flex;
-            flex-direction: column;
-            gap: 24px;
-        }
-
-        .metric-block.full-width {
-            width: 100%;
-            box-sizing: border-box;
-        }
-
-        .guide-box.full-width {
-            width: 100%;
-            box-sizing: border-box;
-        }
-
-        /* Modal Styles */
-        .modal {
-            display: none;
-            position: fixed;
-            z-index: 2000;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            overflow: auto;
-            background-color: rgba(0, 0, 0, 0.8);
-            backdrop-filter: blur(5px);
-        }
-
-        .modal-content {
-            background-color: #1a1a1a;
-            margin: 5% auto;
-            padding: 20px;
-            border: 1px solid #333;
-            width: 80%;
-            max-width: 800px;
-            border-radius: 12px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-            color: #eee;
-        }
-
-        .close-modal {
-            color: #aaa;
-            float: right;
-            font-size: 28px;
-            font-weight: bold;
-            cursor: pointer;
-        }
-
-        .close-modal:hover,
-        .close-modal:focus {
-            color: #fff;
-            text-decoration: none;
-            cursor: pointer;
-        }
-
-        .list-item {
-            padding: 15px;
-            border-bottom: 1px solid #333;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-
-        .list-item:hover {
-            background: rgba(255, 255, 255, 0.05);
-        }
-
-        .list-item-title {
-            font-weight: bold;
-            color: var(--accent-color);
-        }
-
-        .list-item-meta {
-            font-size: 0.85rem;
-            color: #888;
-        }
-
-        .nav-icons {
-            display: flex;
-            gap: 16px;
-            padding-left: 12px; /* başlık ile ikonlar arasında nefes alanı */
-        }
-
-        #search-input {
-            width: 100%;
-            padding: 12px;
-            background: #2d2d2d;
-            border: 1px solid #444;
-            color: #fff;
-            border-radius: 5px;
-            font-size: 16px;
-            margin-bottom: 20px;
-            box-sizing: border-box;
-        }
-    </style>
+    {{ head_assets() }}
+    <link href="{{ url_for('static', filename='report.css') }}" rel="stylesheet">
 </head>
 
 <body>
-    <div class="top-bar">
-        <div class="title">
-            Fucking DCA Pro 🚀
-            <span>v2.3</span>
-            <span style="margin-left: 15px; color: #fff; background: transparent; font-size: 16px;">{{
-                config.custom_name or config.strategy_name }}</span>
+    <header class="topbar">
+        <div class="topbar-left">
+            {{ brand() }}
+            <div class="topbar-context">{{ config.custom_name or config.strategy_name }}</div>
         </div>
 
-        <div class="nav-icons">
-            <!-- Leaderboard -->
-            <div class="tool-icon" onclick="openModal('leaderboard-modal')" data-tooltip="Leaderboard">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M18 20V10"></path>
-                    <path d="M12 20V4"></path>
-                    <path d="M6 20v-6"></path>
-                </svg>
-            </div>
-            <!-- Search -->
-            <div class="tool-icon" onclick="openModal('search-modal')" data-tooltip="Search Strategy">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-            </div>
-            <!-- Edit Config -->
-            <div class="tool-icon" onclick="editConfig()" data-tooltip="Edit Config">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 20h9"></path>
-                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                </svg>
-            </div>
-            <!-- Home -->
-            <div class="tool-icon" onclick="goHome()" data-tooltip="Home">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
-                </svg>
-            </div>
-            <!-- Lockdown -->
-            <div class="tool-icon" onclick="initLockdown()" data-tooltip="Start Lockdown" style="color: #00ff88;">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                </svg>
-            </div>
-            <!-- Shutdown -->
-            <div class="tool-icon" onclick="shutdownServer()" data-tooltip="Shutdown" style="color: #ff4444;">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
-                    <line x1="12" y1="2" x2="12" y2="12"></line>
-                </svg>
-            </div>
-        </div>
-    </div>
+        <nav class="tool-group" aria-label="Tools">
+            {{ tool('chart', 'Leaderboard', "openModal('leaderboard-modal')") }}
+            {{ tool('search', 'Search strategy', "openModal('search-modal')") }}
+            {{ config_menu() }}
+            {{ tool('lock', 'Start lockdown', 'initLockdown()', 'accent') }}
+            {{ tool('power', 'Shutdown', 'shutdownServer()', 'danger') }}
+        </nav>
+    </header>
 
-    <div class="container">
-        <div class="chart-section">
-            <div class="chart-grid">
-                <!-- Portfolio Chart -->
-                <div class="chart-card" data-chart="portfolio">
-                    <div class="chart-header">
-                        <div class="chart-title">Portfolio Value</div>
-                        <div class="range-overlay">
-                            <label for="chartStartDate">Custom Start Date:</label>
-                            <input type="date" id="chartStartDate" onchange="updateChartRange()">
-                            <a href="/fullscreen?mode=portfolio" target="_blank" class="chart-maximize tool-icon"
-                                data-tooltip="Fullscreen">⤢</a>
-                        </div>
-                    </div>
-                    <div id="chart-portfolio" class="chart-canvas"></div>
-                </div>
-
-                <!-- Drawdown Chart -->
-                <div class="chart-card" data-chart="drawdown">
-                    <div class="chart-header">
-                        <div class="chart-title">Drawdown</div>
-                        <a href="/fullscreen?mode=drawdown" target="_blank" class="chart-maximize tool-icon"
-                            data-tooltip="Fullscreen">⤢</a>
-                    </div>
-                    <div id="chart-drawdown" class="chart-canvas"></div>
-                </div>
-
-                <!-- Returns Chart -->
-                <div class="chart-card" data-chart="returns">
-                    <div class="chart-header">
-                        <div class="chart-title">Monthly Returns</div>
-                        <a href="/fullscreen?mode=returns" target="_blank" class="chart-maximize tool-icon"
-                            data-tooltip="Fullscreen">⤢</a>
-                    </div>
-                    <div id="chart-returns" class="chart-canvas"></div>
-                </div>
-            </div>
+    <main class="container">
+        <div class="report-head">
+            <h1>{{ config.custom_name or config.strategy_name }}</h1>
+            <p>{{ config.ticker }} backtest</p>
         </div>
 
-        <div class="metrics-section">
-            <div class="metric-block full-width">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                    <h2 style="margin: 0;">Performance Metrics</h2>
-                    <div class="metrics-controls">
-                        <label style="color: #aaa; font-size: 12px;">Compare from:</label>
-                        <input type="date" id="metricsStartDate"
-                            style="background: transparent; border: none; color: #fff; font-family: inherit;">
-                        <button class="btn" style="padding: 4px 10px; font-size: 11px;"
-                            onclick="addCustomColumn()">Add</button>
-                    </div>
-                </div>
-                <div id="metrics-table-container">
-                    {{ metrics_table | safe }}
+        <section class="stat-grid" aria-label="Summary">
+            <div class="stat-tile">
+                <div class="stat-label">Final value</div>
+                <div class="stat-value">{{ money(summary.final_value) }}</div>
+                <div class="stat-sub">Holdings plus cash</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-label">Money put in</div>
+                <div class="stat-value">{{ money(summary.contributed) }}</div>
+                <div class="stat-sub">Starting capital plus top-ups</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-label">Net profit</div>
+                <div class="stat-value {{ 'positive' if summary.net_profit >= 0 else 'negative' }}">{{ money(summary.net_profit) }}</div>
+                <div class="stat-sub">{{ '{:+.1f}'.format(summary.net_profit_pct) }}% of money put in</div>
+            </div>
+            <div class="stat-tile">
+                <div class="stat-label">Max drawdown</div>
+                <div class="stat-value">{{ '{:.1f}'.format(summary.max_drawdown_pct) }}%</div>
+                <div class="stat-sub">Largest fall from a peak</div>
+            </div>
+        </section>
+
+        <!-- Portfolio Chart -->
+        <section class="card" data-chart="portfolio">
+            <div class="card-header">
+                <h2>Portfolio value</h2>
+                <div class="range-overlay">
+                    <label for="chartStartDate">Start date</label>
+                    <input type="date" id="chartStartDate" onchange="updateChartRange()">
+                    <a href="/fullscreen?mode=portfolio" target="_blank" class="tool-icon" data-tooltip="Fullscreen" aria-label="Open portfolio chart in fullscreen">{{ icon('maximize') }}</a>
                 </div>
             </div>
+            <div id="chart-portfolio" class="chart-canvas"></div>
+        </section>
 
-            <div class="metric-block full-width">
-                <h2 style="margin: 0; margin-bottom: 20px;">Monte Carlo Analysis <span
-                        style="font-size: 14px; color: #666; font-weight: 400; margin-left: 10px;">({{ mc_runs }}
-                        Runs)</span></h2>
-                <div id="mc-table-container">
+        <!-- Drawdown Chart -->
+        <section class="card" data-chart="drawdown">
+            <div class="card-header">
+                <h2>Drawdown</h2>
+                <a href="/fullscreen?mode=drawdown" target="_blank" class="tool-icon" data-tooltip="Fullscreen" aria-label="Open drawdown chart in fullscreen">{{ icon('maximize') }}</a>
+            </div>
+            <div id="chart-drawdown" class="chart-canvas"></div>
+        </section>
+
+        <!-- Returns Chart -->
+        <section class="card" data-chart="returns">
+            <div class="card-header">
+                <h2>Monthly returns</h2>
+                <a href="/fullscreen?mode=returns" target="_blank" class="tool-icon" data-tooltip="Fullscreen" aria-label="Open monthly returns chart in fullscreen">{{ icon('maximize') }}</a>
+            </div>
+            <div id="chart-returns" class="chart-canvas"></div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <h2>Performance metrics</h2>
+                <div class="range-overlay">
+                    <label for="metricsStartDate">Compare from</label>
+                    <input type="date" id="metricsStartDate">
+                    <button type="button" class="btn btn-sm" onclick="addCustomColumn()">Add</button>
+                </div>
+            </div>
+            <div id="metrics-table-container" class="table-scroll">
+                {{ metrics_table | safe }}
+            </div>
+        </section>
+
+        <div class="split">
+            <section class="card">
+                <div class="card-header">
+                    <h2>Monte Carlo analysis</h2>
+                    <span class="card-note">{{ mc_runs }} runs</span>
+                </div>
+                <div id="mc-table-container" class="table-scroll">
                     {{ mc_table | safe }}
                 </div>
-                <p style="font-size: 12px; color: #666; margin-top: 15px; font-style: italic;">
-                    * P90: Conservative (90% chance to beat). P10: Optimistic (10% chance to beat).
+                <p class="form-text">
+                    P90: Conservative (90% chance to beat). P10: Optimistic (10% chance to beat).
                 </p>
-            </div>
+            </section>
 
-        </div>
-
-        <div class="guide-box full-width"
-            style="background: rgba(0, 255, 136, 0.08); border: 1px solid var(--accent-color);">
-            <div class="guide-icon">💡</div>
-            <div>
-                <strong style="color: var(--accent-color);">Quick Guide:</strong><br>
-                • <strong>CAGR:</strong> Compound Annual Growth Rate. >20% is excellent.<br>
-                • <strong>Max Drawdown:</strong> Maximum loss from peak. Lower is better.<br>
-                • <strong>Calmar Ratio:</strong> CAGR / Max Drawdown. >1.0 is good, >3.0 is excellent.<br>
-                • <strong>Sortino Ratio:</strong> Return vs Downside Risk. >2.0 is very good.
-            </div>
+            <section class="card">
+                <div class="card-header">
+                    <h2>Quick guide</h2>
+                </div>
+                <dl class="guide">
+                    <dt>CAGR</dt>
+                    <dd>Compound Annual Growth Rate. &gt;20% is excellent.</dd>
+                    <dt>Max Drawdown</dt>
+                    <dd>Maximum loss from peak. Lower is better.</dd>
+                    <dt>Calmar Ratio</dt>
+                    <dd>CAGR / Max Drawdown. &gt;1.0 is good, &gt;3.0 is excellent.</dd>
+                    <dt>Sortino Ratio</dt>
+                    <dd>Return vs Downside Risk. &gt;2.0 is very good.</dd>
+                </dl>
+            </section>
         </div>
 
         <!-- Debug Panel (Moved here) -->
-        <div class="full-width" style="margin-top: 20px; padding-left: 40px;">
-            <div class="debug-toggle-container"
-                style="position: static; background: transparent; padding: 0; margin-bottom: 10px;">
-                <label
-                    style="cursor: pointer; color: #888; font-size: 12px; display: flex; align-items: center; gap: 5px;">
-                    <input type="checkbox" id="debug-toggle" onchange="toggleDebug()"> Show Debug Info
-                </label>
-            </div>
-            <div id="debug-panel" style="position: static; display: none; width: 100%; box-sizing: border-box;">
-                <strong>Debug Info</strong><br>
+        <div class="debug">
+            <label>
+                <input type="checkbox" id="debug-toggle" onchange="toggleDebug()"> Show debug info
+            </label>
+            <div id="debug-panel" style="display: none;">
                 Chart: <span id="dbg-chart">None</span><br>
                 Container H: <span id="dbg-con-h">-</span><br>
                 Layout H: <span id="dbg-lay-h">-</span><br>
@@ -718,28 +146,13 @@
                 Responsive: <span id="dbg-resp">-</span>
             </div>
         </div>
-    </div>
-    </div>
+    </main>
 
-    <!-- Modals -->
-    <div id="leaderboard-modal" class="modal">
-        <div class="modal-content">
-            <span class="close-modal" onclick="closeModal('leaderboard-modal')">&times;</span>
-            <h2>🏆 Strategy Leaderboard</h2>
-            <div id="leaderboard-list">Loading...</div>
-        </div>
-    </div>
+    {{ history_modals() }}
 
-    <div id="search-modal" class="modal">
-        <div class="modal-content">
-            <span class="close-modal" onclick="closeModal('search-modal')">&times;</span>
-            <h2>🔍 Search Strategy / History</h2>
-            <input type="text" id="search-input" placeholder="Filter strategies..." onkeyup="filterHistory()">
-            <div id="history-list">Loading...</div>
-        </div>
-    </div>
-
-
+    <script src="{{ url_for('static', filename='busy.js') }}"></script>
+    <script src="{{ url_for('static', filename='escape.js') }}"></script>
+    <script src="{{ url_for('static', filename='menu.js') }}"></script>
 
     <script type="application/json" id="raw-data">{{ json_data | safe }}</script>
     <script type="application/json" id="plot-portfolio-config">{{ plot_portfolio_json | safe }}</script>
@@ -760,7 +173,14 @@
         const currentConfig = JSON.parse(document.getElementById('current-config').textContent || '{}');
 
         const charts = {};
-        const chartIds = ['chart-portfolio', 'chart-drawdown', 'chart-returns'];
+        const chartConfigs = { portfolio: plotPortfolioConfig, drawdown: plotDrawdownConfig, returns: plotReturnsConfig };
+
+        // Sol ve sağ boşluk üç grafikte aynı; tarih eksenleri alt alta hizalı kalır
+        const chartSizes = {
+            portfolio: { height: 440, margin: { l: 56, r: 16, t: 36, b: 36 } },
+            drawdown: { height: 250, margin: { l: 56, r: 16, t: 8, b: 36 } },
+            returns: { height: 250, margin: { l: 56, r: 16, t: 8, b: 36 } }
+        };
 
         // --- Initialization ---
         document.addEventListener('DOMContentLoaded', () => {
@@ -779,15 +199,15 @@
             if (panBtn) panBtn.classList.add('active');
         });
 
-        function renderCharts() {
-            const commonLayout = {
-                margin: { l: 20, r: 20, t: 20, b: 20 },
-                height: 500,
-                autosize: true
-            };
+        // Dar ekranda çizgi açıklamaları grafiğin altına iner, zaman düğmeleriyle çakışmaz
+        if (window.innerWidth < 760) {
+            plotPortfolioConfig.layout.legend = { orientation: 'h', x: 0, y: -0.14, yanchor: 'top' };
+            chartSizes.portfolio.margin.b = 64;
+        }
 
+        function renderCharts() {
             // Render Portfolio
-            const portfolioLayout = { ...plotPortfolioConfig.layout, ...commonLayout };
+            const portfolioLayout = { ...plotPortfolioConfig.layout, ...chartSizes.portfolio, autosize: true };
             Plotly.newPlot('chart-portfolio', plotPortfolioConfig.data, portfolioLayout, plotPortfolioConfig.config)
                 .then(gd => {
                     charts['portfolio'] = gd;
@@ -796,7 +216,7 @@
                 });
 
             // Render Drawdown
-            const drawdownLayout = { ...plotDrawdownConfig.layout, ...commonLayout };
+            const drawdownLayout = { ...plotDrawdownConfig.layout, ...chartSizes.drawdown, autosize: true };
             Plotly.newPlot('chart-drawdown', plotDrawdownConfig.data, drawdownLayout, plotDrawdownConfig.config)
                 .then(gd => {
                     charts['drawdown'] = gd;
@@ -805,7 +225,7 @@
                 });
 
             // Render Returns
-            const returnsLayout = { ...plotReturnsConfig.layout, ...commonLayout };
+            const returnsLayout = { ...plotReturnsConfig.layout, ...chartSizes.returns, autosize: true };
             Plotly.newPlot('chart-returns', plotReturnsConfig.data, returnsLayout, plotReturnsConfig.config)
                 .then(gd => {
                     charts['returns'] = gd;
@@ -823,96 +243,42 @@
             });
         }
 
-        function activateChart(activeId) {
-            Object.keys(charts).forEach(id => {
-                const gd = charts[id];
+        // Grafiği yakınlaştırma açık veya kapalı olarak yeniden çizer.
+        // Tıklama dinleyicisi sayfa açılırken bir kez eklenir; burada tekrar eklenmez.
+        function redrawChart(id, active) {
+            const gd = charts[id];
+            const config = active
+                ? { ...chartConfigs[id].config, scrollZoom: true, displayModeBar: true }
+                : chartConfigs[id].config;
+            const layout = {
+                ...gd.layout,
+                ...chartSizes[id], // Ensure height and margins are kept
+                autosize: true
+            };
 
-                if (id === activeId) {
-                    // Enable scroll zoom
-                    const config = {
-                        scrollZoom: true,
-                        responsive: true,
-                        displayModeBar: true,
-                        displaylogo: false
-                    };
-                    const layout = {
-                        ...gd.layout,
-                        dragmode: 'pan',
-                        height: 500, // Force height
-                        margin: { l: 20, r: 20, t: 20, b: 20 }, // Ensure margins are kept
-                        autosize: true // Always autosize
-                    };
+            // CRITICAL: Remove fixed width if present to allow autosize to work
+            delete layout.width;
 
-                    // CRITICAL: Remove fixed width if present to allow autosize to work
-                    delete layout.width;
-
-                    const data = gd.data;
-
-                    Plotly.newPlot(gd, data, layout, config).then(newGd => {
-                        charts[id] = newGd; // Update reference
-                        newGd.classList.add('active');
-                        setupSync(newGd); // Re-attach sync listeners
-                        setupClickToZoom(newGd, id); // Re-attach click listener
-                        updateDebugPanel(newGd, id); // Update debug info
-                    });
-                } else {
-                    // Disable scroll zoom
-                    // Only do this if it was active to avoid unnecessary re-renders
-                    if (gd.classList.contains('active')) {
-                        const config = { ...gd._context, scrollZoom: false, responsive: false };
-                        const layout = {
-                            ...gd.layout,
-                            height: 500,
-                            margin: { l: 20, r: 20, t: 20, b: 20 }, // Ensure margins are kept
-                            autosize: true // CRITICAL: Keep autosize true so it doesn't shrink
-                        };
-
-                        // CRITICAL: Remove fixed width if present
-                        delete layout.width;
-
-                        const data = gd.data;
-
-                        Plotly.newPlot(gd, data, layout, config).then(newGd => {
-                            charts[id] = newGd;
-                            newGd.classList.remove('active');
-                            setupSync(newGd);
-                            setupClickToZoom(newGd, id);
-                        });
-                    }
-                }
+            gd.classList.toggle('active', active);
+            Plotly.newPlot(gd, gd.data, layout, config).then(() => {
+                setupSync(gd); // newPlot kendi dinleyicilerini siler
+                if (active) updateDebugPanel(gd, id);
             });
         }
 
-        // Deactivate all on outside click
+        function activateChart(activeId) {
+            Object.keys(charts).forEach(id => {
+                const isActive = charts[id].classList.contains('active');
+                if (isActive !== (id === activeId)) redrawChart(id, id === activeId);
+            });
+        }
+
         // Deactivate all on outside click
         document.addEventListener('click', (e) => {
             // If click is inside a chart div, do nothing (handled by stopPropagation)
             // If click is on a control button, do nothing
             if (e.target.closest('.tool-icon') || e.target.closest('.btn') || e.target.closest('input')) return;
-
-            Object.keys(charts).forEach(id => {
-                const gd = charts[id];
-                if (gd.classList.contains('active')) {
-                    const config = { ...gd._context, scrollZoom: false, responsive: false };
-                    const layout = {
-                        ...gd.layout,
-                        height: 500,
-                        margin: { l: 20, r: 20, t: 20, b: 20 }, // Ensure margins are kept
-                        autosize: true // Keep autosize true
-                    };
-
-                    delete layout.width;
-
-                    const data = gd.data;
-
-                    Plotly.newPlot(gd, data, layout, config).then(newGd => {
-                        charts[id] = newGd;
-                        newGd.classList.remove('active');
-                        setupSync(newGd);
-                        setupClickToZoom(newGd, id);
-                    });
-                }
-            });
+            activateChart(null);
         });
 
         // --- Synchronization ---
@@ -951,15 +317,10 @@
         }
 
         // --- Navigation & Modals ---
-        function goHome() {
-            // Close any modals
-            document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
-        }
-
         function editConfig() {
-            // Save config to sessionStorage to pass it to index
+            // Save config to sessionStorage to pass it to the start page
             sessionStorage.setItem('editConfig', JSON.stringify(currentConfig));
-            window.location.href = '/';
+            window.location.href = '/start';
         }
 
         function openModal(id) {
@@ -987,13 +348,13 @@
 
         async function loadLeaderboard() {
             const list = document.getElementById('leaderboard-list');
-            list.innerHTML = 'Loading...';
+            list.innerHTML = '<div class="list-message">Loading...</div>';
             try {
                 const res = await fetch('/api/leaderboard');
                 const data = await res.json();
 
                 if (data.length === 0) {
-                    list.innerHTML = '<p>No history found.</p>';
+                    list.innerHTML = '<div class="list-message">No history found.</div>';
                     return;
                 }
 
@@ -1002,45 +363,41 @@
                     const date = new Date(item.timestamp).toLocaleDateString();
                     html += `
                     <div class="list-item" onclick="loadFromHistory('${item.id}')">
-                        <div style="display: flex; align-items: center; gap: 15px;">
-                            <div style="font-size: 1.5rem; font-weight: bold; color: #555; width: 30px;">#${index + 1}</div>
-                            <div>
-                                <div class="list-item-title">${item.custom_name}</div>
-                                <div class="list-item-meta">${item.ticker} • ${date}</div>
-                            </div>
+                        <div class="list-item-rank">${index + 1}</div>
+                        <div class="list-item-main">
+                            <div class="list-item-title">${escapeHtml(item.custom_name)}</div>
+                            <div class="list-item-meta">${escapeHtml(item.ticker)}, ${date}</div>
                         </div>
-                        <div style="text-align: right; display: flex; align-items: center; gap: 15px;">
-                            <div>
-                                <div style="color: var(--accent-color); font-weight: bold;">${item.metrics.cagr.toFixed(2)}% CAGR</div>
-                                <div class="list-item-meta">Max DD: ${item.metrics.max_dd.toFixed(2)}%</div>
-                            </div>
-                            <button class="btn" style="padding: 6px 12px; font-size: 12px;" onclick="event.stopPropagation(); loadFromHistory('${item.id}')">🔍 Details</button>
+                        <div class="list-item-value">
+                            <div>${item.metrics.cagr.toFixed(2)}% CAGR</div>
+                            <div class="list-item-meta">Max DD ${item.metrics.max_dd.toFixed(2)}%</div>
                         </div>
+                        <svg class="icon text-muted" aria-hidden="true"><use href="/static/icons.svg#arrow-right"></use></svg>
                     </div>`;
                 });
                 list.innerHTML = html;
             } catch (e) {
-                list.innerHTML = 'Error loading leaderboard.';
+                list.innerHTML = '<div class="list-message text-red">Error loading leaderboard.</div>';
             }
         }
 
         let historyData = [];
         async function loadHistory() {
             const list = document.getElementById('history-list');
-            list.innerHTML = 'Loading...';
+            list.innerHTML = '<div class="list-message">Loading...</div>';
             try {
                 const res = await fetch('/api/history');
                 historyData = await res.json(); // Store for filtering
                 renderHistory(historyData);
             } catch (e) {
-                list.innerHTML = 'Error loading history.';
+                list.innerHTML = '<div class="list-message text-red">Error loading history.</div>';
             }
         }
 
         function renderHistory(data) {
             const list = document.getElementById('history-list');
             if (data.length === 0) {
-                list.innerHTML = '<p>No history found.</p>';
+                list.innerHTML = '<div class="list-message">No history found.</div>';
                 return;
             }
 
@@ -1051,13 +408,13 @@
                 const dd = metrics.max_dd !== undefined ? metrics.max_dd.toFixed(2) + '%' : 'N/A';
 
                 html += `
-                <div class="list-item" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div onclick="loadConfigAndRun('${item.custom_name}')" style="flex-grow: 1; cursor: pointer;">
-                        <div class="list-item-title">${item.custom_name} <span style="font-size: 0.8em; opacity: 0.7;">(${item.ticker})</span></div>
-                        <div class="list-item-meta">CAGR: ${cagr} | MaxDD: ${dd} | ${new Date(item.timestamp).toLocaleString()}</div>
+                <div class="list-item" onclick="loadFromHistory('${item.id}')">
+                    <div class="list-item-main">
+                        <div class="list-item-title">${escapeHtml(item.custom_name)}</div>
+                        <div class="list-item-meta">${escapeHtml(item.ticker)}, CAGR ${cagr}, max DD ${dd}, ${new Date(item.timestamp).toLocaleString()}</div>
                     </div>
-                    <button class="btn btn-sm btn-outline" style="color: #ff4444; border-color: #ff4444; margin-left: 10px;" onclick="event.stopPropagation(); deleteStrategy('${item.custom_name}')">
-                        🗑
+                    <button type="button" class="tool-icon danger" aria-label="Delete ${escapeHtml(item.custom_name)}" onclick="event.stopPropagation(); deleteStrategy('${item.id}')">
+                        <svg class="icon" aria-hidden="true"><use href="/static/icons.svg#trash"></use></svg>
                     </button>
                 </div>
                 `;
@@ -1065,7 +422,8 @@
             list.innerHTML = html;
         }
 
-        async function deleteStrategy(name) {
+        async function deleteStrategy(id) {
+            const name = historyData.find(item => item.id === id).custom_name;
             if (!confirm(`Are you sure you want to delete strategy "${name}"? This cannot be undone.`)) return;
 
             try {
@@ -1096,6 +454,7 @@
 
         function loadFromHistory(id) {
             // Redirect to the history run endpoint
+            showBusy();
             window.location.href = `/run_history/${id}`;
         }
 
@@ -1152,7 +511,7 @@
             if (!dateStr || !charts['portfolio']) return;
 
             const update = {
-                'xaxis.range[0]': dateStr,
+                'xaxis.range': [dateStr, rawData[rawData.length - 1].date],
                 'xaxis.autorange': false
             };
 
@@ -1175,35 +534,37 @@
         function fmtMoney(val) { return "$" + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
         function fmtPct(val) { return (val * 100).toFixed(2) + "%"; }
 
+        // Formüller app/metrics.py ile aynı olmalı
         function calculateMetrics(data) {
             if (!data || data.length === 0) return {};
-            const startVal = data[0].portfolio;
-            const endVal = data[data.length - 1].portfolio;
-            const totalReturn = (endVal / startVal) - 1;
-            const days = (parseDate(data[data.length - 1].date) - parseDate(data[0].date)) / (1000 * 60 * 60 * 24);
-            const years = days / 365.25;
-            const cagr = years > 0 ? Math.pow(endVal / startVal, 1 / years) - 1 : 0;
+            const first = data[0];
+            const last = data[data.length - 1];
+            const daysBetween = (from, to) => (parseDate(to.date) - parseDate(from.date)) / (1000 * 60 * 60 * 24);
 
-            let peak = -Infinity;
+            // Dönem içinde eklenen para kazanç sayılmaz
+            const capital = first.portfolio + last.contributed - first.contributed;
+            const totalReturn = capital > 0 ? last.portfolio / capital - 1 : 0;
+            const years = daysBetween(first, last) / 365.25;
+            const cagr = years > 0 ? Math.pow(1 + totalReturn, 1 / years) - 1 : 0;
+
+            let growth = 1;
+            let peak = 1;
             let maxDD = 0;
-            for (let row of data) {
-                if (row.portfolio > peak) peak = row.portfolio;
-                const dd = (row.portfolio / peak) - 1;
-                if (dd < maxDD) maxDD = dd;
+            for (let i = 1; i < data.length; i++) {
+                const added = data[i].contributed - data[i - 1].contributed;
+                if (data[i - 1].portfolio > 0) growth *= (data[i].portfolio - added) / data[i - 1].portfolio;
+                peak = Math.max(peak, growth);
+                maxDD = Math.min(maxDD, growth / peak - 1);
             }
 
-            let buys = 0;
-            for (let i = 1; i < data.length; i++) {
-                if (data[i].invested - data[i - 1].invested > 0.01) buys++;
-            }
-            const avgBuy = buys > 0 ? (data[data.length - 1].invested - data[0].invested) / buys : 0;
-            const freq = buys > 0 ? days / buys : 0;
+            const buys = data.filter(d => d.bought > 0);
+            const avgBuy = buys.length > 0 ? buys.reduce((sum, d) => sum + d.bought, 0) / buys.length : 0;
+            const freq = buys.length > 1 ? daysBetween(buys[0], buys[buys.length - 1]) / (buys.length - 1) : 0;
 
             return {
                 "Total Return": fmtPct(totalReturn),
                 "CAGR": fmtPct(cagr),
                 "Max Drawdown": fmtPct(maxDD),
-                "Final Value": fmtMoney(endVal),
                 "Avg Invest Amount": fmtMoney(avgBuy),
                 "Invest Frequency (Days)": freq.toFixed(1) + " days"
             };
@@ -1240,7 +601,7 @@
 
         function updateDebugPanel(gd, id) {
             const panel = document.getElementById('debug-panel');
-            panel.style.display = 'block';
+            panel.style.display = document.getElementById('debug-toggle').checked ? 'block' : 'none';
             document.getElementById('dbg-chart').innerText = id;
             document.getElementById('dbg-con-h').innerText = gd.clientHeight + 'px';
             document.getElementById('dbg-lay-h').innerText = gd.layout.height + 'px';
@@ -1289,6 +650,7 @@
             // 2. Start New Session
             const capital = prompt("Enter Initial Capital for Live Trading ($):", "10000");
             if (!capital) return;
+            if (!(parseFloat(capital) > 0)) return alert("Invalid capital");
 
             fetch('/lockdown/create', {
                 method: 'POST',

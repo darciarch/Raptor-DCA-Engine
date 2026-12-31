@@ -1,5 +1,24 @@
 // charts.js - Handles Plotly Charts
 
+// Renkler theme.css içindeki değişkenlerden okunur
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+const baseLayout = () => ({
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    font: { family: 'Inter, system-ui, sans-serif', size: 12, color: cssVar('--text-secondary') },
+    hoverlabel: {
+        bgcolor: cssVar('--surface-3'),
+        bordercolor: cssVar('--border-strong'),
+        font: { color: cssVar('--text') }
+    },
+    modebar: { bgcolor: 'rgba(0,0,0,0)', color: cssVar('--text-muted'), activecolor: cssVar('--text') },
+    hovermode: 'x unified'
+});
+
+// Görünmez çentikler tarih etiketlerini aşağı iter; "$0" ile çakışmazlar
+const dateTicks = { ticks: 'outside', ticklen: 8, tickcolor: 'rgba(0,0,0,0)', automargin: true };
+
 export const Charts = {
     renderSessionChart(snapshots, trades, fallback, containerId = 'lockdown-chart') {
         const chartDiv = document.getElementById(containerId);
@@ -13,17 +32,17 @@ export const Charts = {
             }];
         }
 
+        const isNarrow = chartDiv.clientWidth < 520; // Dar ekranda açıklamalar grafiğin altına iner
         const dates = snapshots.map(s => s.date);
         const equityData = snapshots.map(s => s.equity);
 
         const layout = {
-            paper_bgcolor: 'rgba(0,0,0,0)',
-            plot_bgcolor: 'rgba(0,0,0,0)',
-            font: { family: 'JetBrains Mono, monospace', color: '#888' },
-            margin: { t: 50, r: 20, b: 40, l: 60 },
+            ...baseLayout(),
+            margin: { t: 40, r: 16, b: isNarrow ? 64 : 32, l: 60 },
             xaxis: {
+                ...dateTicks,
                 type: 'date',
-                gridcolor: '#222',
+                gridcolor: cssVar('--chart-grid'),
                 showgrid: true,
                 zeroline: false,
                 rangeselector: {
@@ -32,18 +51,22 @@ export const Charts = {
                         { count: 6, label: '6M', step: 'month', stepmode: 'backward' },
                         { count: 1, label: 'YTD', step: 'year', stepmode: 'todate' },
                         { count: 1, label: '1Y', step: 'year', stepmode: 'backward' },
-                        { step: 'all' }
+                        { step: 'all', label: 'ALL' }
                     ],
-                    font: { size: 10, color: '#eee' },
-                    bgcolor: '#333',
-                    activecolor: '#10b981'
+                    font: { size: 12, color: cssVar('--text') },
+                    bgcolor: cssVar('--surface-2'),
+                    activecolor: '#1d5a42',
+                    x: 0,
+                    y: 1.02,
+                    yanchor: 'bottom'
                 }
             },
-            yaxis: { gridcolor: '#222', tickprefix: '$', zeroline: false },
+            yaxis: { gridcolor: cssVar('--chart-grid'), tickprefix: '$', hoverformat: ',.2f', zeroline: false },
             showlegend: true,
-            legend: { x: 0, y: 1, orientation: 'h', font: { color: '#eee' } },
+            legend: isNarrow
+                ? { x: 0, y: -0.14, yanchor: 'top', orientation: 'h' }
+                : { x: 1, xanchor: 'right', y: 1.02, yanchor: 'bottom', orientation: 'h' },
             autosize: true,
-            hovermode: 'x unified',
             uirevision: 'lockdown-chart'
         };
 
@@ -52,9 +75,9 @@ export const Charts = {
             y: equityData,
             mode: 'lines',
             name: 'Equity',
-            line: { color: '#00ff88', width: 2 },
+            line: { color: cssVar('--chart-up'), width: 2 },
             fill: 'tozeroy',
-            fillcolor: 'rgba(0, 255, 136, 0.05)'
+            fillcolor: cssVar('--chart-up') + '14'
         };
 
         // Trades
@@ -74,7 +97,7 @@ export const Charts = {
             y: buyTrades.map(t => getEquityAtDate(t.timestamp)),
             mode: 'markers',
             name: 'Buy',
-            marker: { symbol: 'triangle-up', size: 10, color: '#00ff88', line: { width: 1, color: '#000' } },
+            marker: { symbol: 'triangle-up', size: 11, color: cssVar('--chart-up'), line: { width: 2, color: cssVar('--surface') } },
             type: 'scatter',
             hoverinfo: 'text',
             text: buyTrades.map(t => `BUY ${t.ticker}<br>Price: ${t.price}`)
@@ -85,7 +108,7 @@ export const Charts = {
             y: sellTrades.map(t => getEquityAtDate(t.timestamp)),
             mode: 'markers',
             name: 'Sell',
-            marker: { symbol: 'triangle-down', size: 10, color: '#ff4444', line: { width: 1, color: '#000' } },
+            marker: { symbol: 'triangle-down', size: 11, color: cssVar('--chart-down'), line: { width: 2, color: cssVar('--surface') } },
             type: 'scatter',
             hoverinfo: 'text',
             text: sellTrades.map(t => `SELL ${t.ticker}<br>Price: ${t.price}`)
@@ -93,7 +116,7 @@ export const Charts = {
 
         Plotly.react(containerId, [traceEquity, traceBuys, traceSells], layout, {
             responsive: true,
-            displayModeBar: true,
+            displayModeBar: 'hover',
             modeBarButtonsToRemove: ['lasso2d', 'select2d'],
             displaylogo: false
         });
@@ -104,6 +127,7 @@ export const Charts = {
     renderGlobalChart(data, mode, timeRange, containerId = 'global-chart') {
         const chartDiv = document.getElementById(containerId);
         if (!chartDiv || !window.Plotly) return;
+        if (chartDiv.offsetParent === null) return; // Gizliyken çizilirse genişliği yanlış kalır
 
         // Filter data based on timeRange
         let filteredData = data;
@@ -122,13 +146,15 @@ export const Charts = {
         }
 
         if (!filteredData || filteredData.length === 0) {
-            chartDiv.innerHTML = '<div style="text-align:center; padding:50px; color:#666;">No data for this range</div>';
+            Plotly.purge(chartDiv);
+            chartDiv.innerHTML = '<div class="list-message">No data for this range</div>';
             return;
         }
+        chartDiv.querySelector('.list-message')?.remove();
 
         const dates = filteredData.map(d => d.date);
         const values = filteredData.map(d => mode === 'value' ? d.total_equity : d.total_pnl);
-        const color = mode === 'value' ? '#3b82f6' : '#10b981';
+        const color = cssVar(mode === 'value' ? '--chart-value' : '--chart-up');
 
         const trace = {
             x: dates,
@@ -137,24 +163,21 @@ export const Charts = {
             name: mode === 'value' ? 'Total Value' : 'Total PnL',
             line: { color: color, width: 2 },
             fill: 'tozeroy',
-            fillcolor: color + '10'
+            fillcolor: color + '14'
         };
 
         const layout = {
-            paper_bgcolor: 'rgba(0,0,0,0)',
-            plot_bgcolor: 'rgba(0,0,0,0)',
-            font: { family: 'JetBrains Mono, monospace', color: '#888' },
-            margin: { t: 20, r: 20, b: 40, l: 60 },
-            xaxis: { gridcolor: '#222', showgrid: true },
-            yaxis: { gridcolor: '#222', tickprefix: '$' },
+            ...baseLayout(),
+            margin: { t: 12, r: 16, b: 32, l: 60 },
+            xaxis: { ...dateTicks, gridcolor: cssVar('--chart-grid'), showgrid: true },
+            yaxis: { gridcolor: cssVar('--chart-grid'), zerolinecolor: cssVar('--border-strong'), tickprefix: '$', hoverformat: ',.2f' },
             showlegend: false,
-            hovermode: 'x unified',
             dragmode: 'pan'
         };
 
         const config = {
             responsive: true,
-            displayModeBar: true,
+            displayModeBar: 'hover',
             modeBarButtonsToRemove: ['lasso2d', 'select2d'],
             displaylogo: false,
             scrollZoom: true

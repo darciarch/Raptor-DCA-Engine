@@ -1,66 +1,40 @@
 import numpy as np
 import pandas as pd
-from typing import List, Dict, Any
+from typing import List
+
+from app.metrics import adjusted_returns
 
 class MonteCarlo:
-    def __init__(self, strategy_class, config: Dict[str, Any], market_data: pd.DataFrame):
-        # We don't need strategy_class anymore for Bootstrapping method
-        # We only need the market data to run the strategy ONCE initially
-        # But since this class is called AFTER backtest, we ideally need the backtest results.
-        # However, the current architecture runs MC separately.
-        # So we will run the strategy ONCE to get the 'base returns', then bootstrap.
-        
-        self.strategy_class = strategy_class
-        self.config = config
-        self.market_data = market_data
+    def __init__(self, base_results: pd.DataFrame):
+        # Backtest'in günlük sonuçları; strateji yeniden çalıştırılmaz
+        self.base_results = base_results
         
     def run(self, n_simulations: int = 100) -> List[pd.DataFrame]:
         """
-        Runs Vectorized Monte Carlo using Bootstrapping method.
+        Runs Monte Carlo using Bootstrapping method.
         Instead of re-running the strategy logic (slow), we resample the returns (fast).
         """
-        from .core import Engine
-        
-        # 1. Run Base Strategy ONCE to get the returns profile
-        strategy = self.strategy_class(self.config)
-        engine = Engine(strategy, cash=self.config.get("initial_invest_total", 10000.0))
-        base_results = engine.run(self.market_data)
-        
-        if base_results.empty:
+        days = len(self.base_results)
+        if days < 2:
             return []
 
-        # Calculate Daily Returns
-        base_results['returns'] = base_results['portfolio'].pct_change().fillna(0)
-        daily_returns = base_results['returns'].values
-        dates = base_results['date'].values
-        initial_equity = base_results['portfolio'].iloc[0]
-        days = len(daily_returns)
+        portfolio = self.base_results['portfolio']
+        contributed = self.base_results['contributed']
+        dates = self.base_results['date'].values
+        daily_returns = adjusted_returns(portfolio, contributed).to_numpy()
+        added = contributed.diff().fillna(0).to_numpy()
         
         print(f"🚀 Running {n_simulations} Fast-Monte Carlo simulations on {days} days...")
         
-        results = []
-        
-        # 2. Vectorized Generation (NumPy)
-        # Generate random indices to pick returns from the history
-        # Shape: (n_simulations, days)
-        random_indices = np.random.randint(0, days, size=(n_simulations, days))
-        
-        # Pick returns based on indices
+        # İlk günün getirisi yoktur; seçim diğer günlerden yapılır
+        random_indices = np.random.randint(1, days, size=(n_simulations, days))
         simulated_returns = daily_returns[random_indices]
         
-        # Calculate Cumulative Returns: Equity = Start * cumprod(1 + r)
-        simulated_equity_curves = initial_equity * np.cumprod(1 + simulated_returns, axis=1)
+        # Eklenen para, gerçekte eklendiği gün hesaba girer.
+        # Böylece sonuçlar backtest'in son değeriyle karşılaştırılabilir.
+        values = np.empty((n_simulations, days))
+        values[:, 0] = portfolio.iloc[0]
+        for day in range(1, days):
+            values[:, day] = values[:, day - 1] * (1 + simulated_returns[:, day]) + added[day]
         
-        # 3. Convert back to DataFrames (Lightweight)
-        for i in range(n_simulations):
-            # Create a lightweight dataframe for the visualizer
-            df = pd.DataFrame({
-                'date': dates,
-                'portfolio': simulated_equity_curves[i]
-            })
-            results.append(df)
-            
-        return results
-
-    def get_summary(self, results: List[pd.DataFrame]) -> str:
-        pass # Not used in new architecture, logic moved to visualizer
+        return [pd.DataFrame({'date': dates, 'portfolio': path}) for path in values]

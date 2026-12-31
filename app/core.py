@@ -9,6 +9,7 @@ import numpy as np
 class Portfolio:
     cash: float = 0.0
     invested_usd: float = 0.0
+    cost_basis: float = 0.0  # Eldeki birimlerin maliyeti; satışta orantılı azalır
     units: float = 0.0
     total_contributed: float = 0.0
     external_topups: float = 0.0
@@ -44,6 +45,13 @@ class Strategy(ABC):
         pass
 
     def on_start(self):
+        pass
+
+    def dump_state(self) -> Dict[str, Any]:
+        """Canlı oturumda iki güncelleme arasında saklanacak durum."""
+        return {}
+
+    def load_state(self, state: Dict[str, Any]):
         pass
 
     def on_finish(self, result: Any):
@@ -181,6 +189,7 @@ class Engine:
                         units_bought = spent / price
                         self.portfolio.units += units_bought
                         self.portfolio.invested_usd += spent
+                        self.portfolio.cost_basis += spent
                         step_invested += spent
                         
                         # Fee handling
@@ -201,14 +210,12 @@ class Engine:
                     
                     if units_to_sell > 0:
                         revenue = units_to_sell * price
+                        self.portfolio.cost_basis *= 1.0 - units_to_sell / self.portfolio.units
                         self.portfolio.units -= units_to_sell
                         self.portfolio.cash += revenue
                         
-                        # Reduce invested_usd proportionally?
-                        # For simplicity, we don't reduce invested_usd in this version, 
-                        # as it tracks "Total Contributed" logic often.
-                        # But strictly it should be cost basis.
-                        # Let's leave it as is to match previous logic.
+                        # invested_usd tüm alımların toplamıdır, satışta azalmaz.
+                        # Ortalama maliyet için cost_basis kullanılır.
 
                         if "metadata" in action:
                             extra_events.append(action["metadata"])
@@ -224,6 +231,8 @@ class Engine:
                 "usdtry": fx,
                 "drawdown": dd,
                 "invested": self.portfolio.invested_usd,
+                "bought": step_invested,
+                "contributed": self.portfolio.total_contributed,
                 "fee": step_fee,
                 "cash": self.portfolio.cash,
                 "equity": equity_val,
@@ -240,7 +249,8 @@ class Engine:
                 if next_ym != row["ym"]:
                     is_last_day_of_month = True
             
-            if is_last_day_of_month and self.portfolio.cash > 0 and monthly_yield != 0:
+            # İlk gün faiz işlemez; para hesaba yeni girdi
+            if i > 0 and is_last_day_of_month and self.portfolio.cash > 0 and monthly_yield != 0:
                 interest = self.portfolio.cash * monthly_yield
                 self.portfolio.cash += interest
                 self.portfolio.interest_earned += interest

@@ -25,6 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.closeSession = closeSession;
     window.initLockdownFromBacktest = initLockdownFromBacktest;
     window.deleteSession = deleteSession;
+    window.deleteBacktest = deleteBacktest;
     window.adjustBalance = adjustBalance;
     window.syncSession = syncSession;
     window.syncAllSessions = syncAllSessions;
@@ -110,6 +111,7 @@ async function updateActiveStrategies() {
     try {
         const strategies = await API.fetchActiveStrategies();
         UI.renderActiveStrategies(strategies, loadSession, deleteSession, state.sessionId);
+        UI.renderSidebarSessions(strategies, state.sessionId);
     } catch (e) {
         console.error("Active Strategies Error:", e);
     }
@@ -141,29 +143,29 @@ async function loadSession(id) {
     if (emptyView) emptyView.style.display = 'none';
     if (detailView) detailView.style.display = 'block';
 
-    document.querySelectorAll('.session-item').forEach(el => el.classList.remove('active'));
-    // We don't have the sidebar element reference easily here without querying by ID or attribute
-    // But UI.renderActiveStrategies rebuilds the list, so we might lose the 'active' class on rebuild.
-    // Actually, renderActiveStrategies is called periodically. It should highlight the active session.
-    // We can add logic in UI.js to highlight `state.sessionId`.
+    document.querySelectorAll('.session-item').forEach(el => el.classList.toggle('active', el.dataset.id === id));
 
     await fetchSessionData();
 }
 
 async function fetchSessionData() {
-    if (!state.sessionId) return;
+    const id = state.sessionId;
+    if (!id) return;
 
     try {
-        const summary = await API.fetchSessionSummary(state.sessionId);
-        state.summary = summary;
+        const summary = await API.fetchSessionSummary(id);
 
         // Parallel fetch for heavy data
         const [chartData, trades, logs] = await Promise.all([
-            API.fetchSessionChart(state.sessionId),
-            API.fetchSessionTrades(state.sessionId),
-            API.fetchSessionLogs(state.sessionId)
+            API.fetchSessionChart(id),
+            API.fetchSessionTrades(id),
+            API.fetchSessionLogs(id)
         ]);
 
+        // Yanıt beklenirken başka oturuma geçildiyse eski veriyi gösterme
+        if (state.sessionId !== id) return;
+
+        state.summary = summary;
         state.snapshots = chartData;
         state.trades = trades;
         state.logs = logs;
@@ -191,9 +193,10 @@ function closeSession() {
     const emptyView = document.getElementById('empty-view');
     const detailView = document.getElementById('detail-view');
     if (detailView) detailView.style.display = 'none';
-    if (emptyView) emptyView.style.display = 'flex';
+    if (emptyView) emptyView.style.display = 'block';
     // Remove active highlight
     document.querySelectorAll('.session-item').forEach(el => el.classList.remove('active'));
+    updateGlobalData(); // Genel grafik gizliyken çizilmez, şimdi çiz
 }
 
 async function adjustBalance(isDeposit) {
@@ -216,8 +219,9 @@ async function adjustBalance(isDeposit) {
 async function manualTrade(action) {
     if (!state.sessionId) return;
     const val = prompt(`${action.toUpperCase()} amount in USD:`);
+    if (val === null) return; // Vazgeçildi
     const amount = parseFloat(val);
-    if (!val || isNaN(amount) || amount <= 0) return alert('Invalid amount');
+    if (isNaN(amount) || amount <= 0) return alert('Invalid amount');
     try {
         await API.manualTrade(state.sessionId, action, amount);
         await fetchSessionData();
@@ -230,8 +234,9 @@ async function manualTrade(action) {
 async function syncSession() {
     if (!state.sessionId) return;
     const btn = document.getElementById('sync-btn');
+    const label = btn?.querySelector('.btn-label'); // Yalnızca yazı değişsin, ikon kalsın
     if (btn) {
-        btn.innerText = 'Syncing...';
+        label.innerText = 'Syncing...';
         btn.disabled = true;
     }
     try {
@@ -239,20 +244,28 @@ async function syncSession() {
         setTimeout(async () => {
             await fetchSessionData();
             if (btn) {
-                btn.innerText = 'Done';
+                label.innerText = 'Done';
                 btn.disabled = false;
-                setTimeout(() => btn.innerText = '⟳ Sync', 1000);
+                setTimeout(() => label.innerText = 'Sync', 1000);
             }
         }, 1000);
     } catch (e) {
-        if (btn) btn.innerText = 'Error';
+        showSyncError(btn, label);
     }
+}
+
+// Hatadan sonra düğme kilitli kalmasın, yeniden denenebilsin
+function showSyncError(btn, label) {
+    if (!btn) return;
+    label.innerText = 'Error, try again';
+    btn.disabled = false;
 }
 
 async function syncAllSessions() {
     const btn = document.getElementById('global-sync-btn');
+    const label = btn?.querySelector('.btn-label');
     if (btn) {
-        btn.innerText = 'Syncing...';
+        label.innerText = 'Syncing...';
         btn.disabled = true;
     }
     try {
@@ -261,26 +274,34 @@ async function syncAllSessions() {
             await updateGlobalData();
             await updateActiveStrategies();
             if (btn) {
-                btn.innerText = 'Done';
+                label.innerText = 'Done';
                 btn.disabled = false;
-                setTimeout(() => btn.innerText = '⟳ Force Sync', 1000);
+                setTimeout(() => label.innerText = 'Force Sync', 1000);
             }
         }, 1000);
     } catch (e) {
-        if (btn) btn.innerText = 'Error';
+        showSyncError(btn, label);
+    }
+}
+
+async function deleteBacktest(resultId, button) {
+    if (!confirm('Delete this backtest from the history? The saved strategy settings are kept.')) return;
+    try {
+        await API.deleteBacktest(resultId);
+        button.closest('.session-item').remove();
+        const list = document.getElementById('backtest-list');
+        if (!list.querySelector('.session-item')) {
+            list.innerHTML = '<p class="sidebar-empty">No backtests yet.</p>';
+        }
+    } catch (e) {
+        alert(e.message);
     }
 }
 
 async function deleteSession(id) {
     if (confirm('Are you sure you want to stop and delete this session?')) {
         await API.deleteSession(id);
-        if (state.sessionId === id) {
-            state.sessionId = null;
-            document.getElementById('detail-view').style.display = 'none';
-            document.getElementById('empty-view').style.display = 'flex'; // Flex or block?
-            // Check original CSS, usually flex for centering
-            document.getElementById('empty-view').style.display = 'block';
-        }
+        if (state.sessionId === id) closeSession();
         updateActiveStrategies();
     }
 }

@@ -1,0 +1,73 @@
+{# Tüm sayfaların kullandığı ortak parçalar #}
+
+{% macro head_assets() %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link href="{{ url_for('static', filename='theme.css') }}" rel="stylesheet">
+{% endmacro %}
+
+{% macro icon(name, extra_class='') %}<svg class="icon {{ extra_class }}" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#{{ name }}"></use></svg>{% endmacro %}
+
+{# Uygulama adı ve sürümü yalnızca burada yazar #}
+{% macro brand(show_version=true) %}
+<a class="brand" href="/">
+    <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 20l2.5-6M10.5 20l4-10M17 20l5-15"></path>
+    </svg>
+    <span class="brand-name">RaptorDCA Pro</span>
+    {% if show_version %}<span class="brand-version">v2.3</span>{% endif %}
+</a>
+{% endmacro %}
+
+{% macro tool(name, label, action, extra_class='') %}
+<button type="button" class="tool-icon {{ extra_class }}" onclick="{{ action }}" data-tooltip="{{ label }}" aria-label="{{ label }}">{{ icon(name) }}</button>
+{% endmacro %}
+
+{# Edit config düğmesi iki seçenekli küçük bir pencere açar; kapanması static/menu.js içinde #}
+{% macro config_menu() %}
+<details class="menu">
+    <summary class="tool-icon" data-tooltip="Edit config" aria-label="Edit config">{{ icon('edit') }}</summary>
+    <div class="menu-panel">
+        <button type="button" class="menu-item" onclick="editConfig()">
+            {{ icon('settings') }}
+            <span>
+                <span class="menu-title">Edit config</span>
+                <span class="menu-text">Change the settings of this strategy</span>
+            </span>
+        </button>
+        <a class="menu-item" href="/start">
+            {{ icon('plus') }}
+            <span>
+                <span class="menu-title">Start page</span>
+                <span class="menu-text">Create, load or open a strategy</span>
+            </span>
+        </a>
+    </div>
+</details>
+{% endmacro %}
+
+{# Rapor ve tam ekran sayfalarındaki sıralama ve arama pencereleri #}
+{% macro history_modals() %}
+<div id="leaderboard-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Strategy leaderboard</h2>
+            {{ tool('close', 'Close', "closeModal('leaderboard-modal')") }}
+        </div>
+        <div id="leaderboard-list" class="modal-body flush"></div>
+    </div>
+</div>
+
+<div id="search-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Search strategy history</h2>
+            {{ tool('close', 'Close', "closeModal('search-modal')") }}
+        </div>
+        <div class="modal-search">
+            <input type="text" id="search-input" placeholder="Filter by name or ticker" aria-label="Filter by name or ticker" onkeyup="filterHistory()">
+        </div>
+        <div id="history-list" class="modal-body flush"></div>
+    </div>
+</div>
+{% endmacro %}

@@ -4,9 +4,49 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from typing import Dict, Any, List, Optional
-from app.metrics import calculate_metrics, calculate_investment_stats
+from app.metrics import (
+    calculate_metrics, calculate_investment_stats,
+    adjusted_returns, drawdown_series, monthly_returns
+)
 import os
 import webbrowser
+
+# Grafik renkleri (static/theme.css içindeki --chart-* değerleriyle aynı)
+CHART_UP = "#17b67c"
+CHART_DOWN = "#c93a4c"
+CHART_DOWN_FILL = "rgba(201, 58, 76, 0.14)"
+CHART_REFERENCE = "#a3ada9"
+CHART_SIMULATION = "rgba(163, 173, 169, 0.2)"  # fullscreen.html bu çizgileri "rgba" ile tanıyor
+CHART_GRID = "rgba(255, 255, 255, 0.06)"
+CHART_AXIS = "rgba(255, 255, 255, 0.16)"
+CHART_TEXT = "#a3ada9"
+
+# Kazanç/kayıp anlamı taşıyan metrikler; yalnızca bunlar yeşil/kırmızı gösterilir
+SIGNED_METRICS = {"Total Return", "CAGR", "Max Drawdown", "Avg Drawdown", "Best Month", "Worst Month"}
+
+def _axis_style(**overrides) -> Dict[str, Any]:
+    """Tüm eksenlerin ortak görünümü."""
+    return {
+        "gridcolor": CHART_GRID,
+        "zerolinecolor": CHART_AXIS,
+        "tickfont": dict(size=12, color=CHART_TEXT),
+        "fixedrange": False,
+        **overrides
+    }
+
+def _layout_style(**overrides) -> Dict[str, Any]:
+    """Tüm grafiklerin ortak görünümü."""
+    return {
+        "template": "plotly_dark",
+        "paper_bgcolor": "rgba(0,0,0,0)",
+        "plot_bgcolor": "rgba(0,0,0,0)",
+        "font": dict(family="Inter, system-ui, sans-serif", size=12, color=CHART_TEXT),
+        "hoverlabel": dict(bgcolor="#242a28", bordercolor=CHART_AXIS, font=dict(color="#e8edeb", size=12)),
+        "modebar": dict(bgcolor="rgba(0,0,0,0)", color="#828d88", activecolor="#e8edeb"),
+        "dragmode": "pan",
+        "hovermode": "x unified",
+        **overrides
+    }
 
 class Visualizer:
     def __init__(self, results_df: pd.DataFrame, stats: Dict[str, Any], metrics: Dict[str, Any] = None):
@@ -14,6 +54,10 @@ class Visualizer:
         self.stats = stats
         # We will recalculate metrics dynamically for windows
         self.metrics = metrics or {}
+
+        returns = adjusted_returns(self.df["portfolio"], self.df["contributed"])
+        self.df["port_dd"] = drawdown_series(returns)
+        self.monthly_returns = monthly_returns(self.df["date"], returns)
 
     def _get_windowed_data(self, days: int) -> pd.DataFrame:
         if days == 0: # All time
@@ -201,12 +245,9 @@ class Visualizer:
             inv = calculate_investment_stats(sub_df)
             report_data[name] = {**m, **inv}
             
-        # Add Placeholder for Custom
-        report_data["Custom"] = {k: "-" for k in report_data["All Time"].keys()}
-        
         # 2. Generate Tables
         metrics_table = self._generate_metrics_table(report_data)
-        mc_table = self._generate_mc_table(mc_results) if mc_results else "<p>No Monte Carlo ran.</p>"
+        mc_table = self._generate_mc_table(mc_results) if mc_results else "<p class='card-note'>No Monte Carlo ran.</p>"
         
         # 3. Generate Plot JSON (combined for fullscreen + individual for main page)
         fig = self._create_figure(title, mc_results)
@@ -229,7 +270,7 @@ class Visualizer:
         indiv = self._build_individual_figs(mc_results, base_config)
         
         # 4. Raw Data for JS
-        js_data = self.df[["date", "portfolio", "invested"]].copy()
+        js_data = self.df[["date", "portfolio", "contributed", "bought"]].copy()
         js_data["date"] = js_data["date"].dt.strftime("%Y-%m-%d")
         json_data = js_data.to_json(orient="records")
         
@@ -254,44 +295,42 @@ class Visualizer:
             specs=[[{"type": "xy"}], [{"type": "xy"}], [{"type": "xy"}]]
         )
 
-        # Portfolio & Invested
+        # Portfolio & Money put in
         fig.add_trace(go.Scatter(
             x=self.df["date"], y=self.df["portfolio"],
             mode='lines', name='Portfolio',
-            line=dict(color='#00ff88', width=2)
+            line=dict(color=CHART_UP, width=2)
         ), row=1, col=1)
         
         fig.add_trace(go.Scatter(
-            x=self.df["date"], y=self.df["invested"],
-            mode='lines', name='Invested',
-            line=dict(color='#ffffff', width=1, dash='dash')
+            x=self.df["date"], y=self.df["contributed"],
+            mode='lines', name='Money put in',
+            line=dict(color=CHART_REFERENCE, width=1.5, dash='dash')
         ), row=1, col=1)
         
         # Drawdown
-        if "port_dd" not in self.df.columns:
-            self.df["port_dd"] = self.df["portfolio"] / self.df["portfolio"].cummax() - 1.0
         fig.add_trace(go.Scatter(
             x=self.df["date"], y=self.df["port_dd"],
             mode='lines', name='Drawdown',
-            line=dict(color='#ff3366', width=1),
-            fill='tozeroy'
+            line=dict(color=CHART_DOWN, width=1.5),
+            fill='tozeroy',
+            fillcolor=CHART_DOWN_FILL
         ), row=2, col=1)
 
         # Monte Carlo (Background)
         if mc_results:
-            for mc_df in mc_results[:50]:
+            for i, mc_df in enumerate(mc_results[:50]):
                 fig.add_trace(go.Scatter(
                     x=mc_df["date"], y=mc_df["portfolio"],
-                    mode='lines',
-                    line=dict(color='rgba(255, 255, 255, 0.03)', width=1),
-                    showlegend=False,
+                    mode='lines', name='Monte Carlo paths', legendgroup='mc',
+                    line=dict(color=CHART_SIMULATION, width=1), zorder=-1,
+                    showlegend=(i == 0),
                     hoverinfo='skip'
                 ), row=1, col=1)
 
         # Monthly Returns
-        df_monthly = self.df.set_index("date").resample("ME").last().reset_index()
-        monthly_ret = df_monthly.set_index("date")["portfolio"].pct_change().fillna(0)
-        colors = ['#00ff88' if v > 0 else '#ff3366' for v in monthly_ret.values]
+        monthly_ret = self.monthly_returns
+        colors = [CHART_UP if v > 0 else CHART_DOWN for v in monthly_ret.values]
         fig.add_trace(go.Bar(
             x=monthly_ret.index, y=monthly_ret.values,
             name='Monthly Return',
@@ -299,51 +338,20 @@ class Visualizer:
         ), row=3, col=1)
         
         # Layout Updates for Web View
-        fig.update_layout(
+        date_axis = _axis_style(showticklabels=True, showgrid=True, hoverformat="%Y-%m-%d")
+        fig.update_layout(**_layout_style(
             # Title removed as per user request
-            # title=dict(...),
-            template="plotly_dark",
             autosize=True, # Re-enable autosize
             height=500, # Explicit height to match CSS container
             margin=dict(r=10, t=30, b=10, l=50), # Further reduced margins
-            dragmode="pan",
-            hovermode="x unified", 
-            legend=dict(
-                orientation="h",
-                yanchor="bottom",
-                y=1.01,
-                xanchor="right",
-                x=1,
-                font=dict(size=14)
-            ),
-            xaxis=dict(
-                showticklabels=True,
-                tickformat="%Y-%m-%d",
-                showgrid=True,
-                gridcolor='rgba(128, 128, 128, 0.2)',
-                tickfont=dict(size=14),
-                fixedrange=False # Explicitly allow zoom
-            ),
-            yaxis=dict(autorange=True, fixedrange=False, tickfont=dict(size=14)),
-            yaxis2=dict(autorange=True, fixedrange=False, tickfont=dict(size=14)),
-            yaxis3=dict(autorange=True, fixedrange=False, tickformat=".1%", tickfont=dict(size=14)),
-            xaxis2=dict(
-                showticklabels=True, 
-                tickformat="%Y-%m-%d", 
-                showgrid=True, 
-                gridcolor='rgba(128, 128, 128, 0.2)', 
-                tickfont=dict(size=14),
-                matches='x' 
-            ),
-            xaxis3=dict(
-                showticklabels=True, 
-                tickformat="%Y-%m-%d", 
-                showgrid=True, 
-                gridcolor='rgba(128, 128, 128, 0.2)', 
-                tickfont=dict(size=14),
-                matches='x' 
-            )
-        )
+            legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="right", x=1),
+            xaxis=date_axis,
+            xaxis2={**date_axis, "matches": "x"},
+            xaxis3={**date_axis, "matches": "x"},
+            yaxis=_axis_style(autorange=True, tickprefix="$", hoverformat=",.2f"),
+            yaxis2=_axis_style(autorange=True, tickformat=".0%", hoverformat=".2%"),
+            yaxis3=_axis_style(autorange=True, tickformat=".0%", hoverformat=".2%")
+        ))
 
         return fig
 
@@ -362,35 +370,29 @@ class Visualizer:
         portfolio_fig.add_trace(go.Scatter(
             x=self.df["date"], y=self.df["portfolio"],
             mode='lines', name='Portfolio',
-            line=dict(color='#00ff88', width=2)
+            line=dict(color=CHART_UP, width=2)
         ))
         portfolio_fig.add_trace(go.Scatter(
-            x=self.df["date"], y=self.df["invested"],
-            mode='lines', name='Invested',
-            line=dict(color='#ffffff', width=1, dash='dash')
+            x=self.df["date"], y=self.df["contributed"],
+            mode='lines', name='Money put in',
+            line=dict(color=CHART_REFERENCE, width=1.5, dash='dash')
         ))
         if mc_results:
-            for mc_df in mc_results[:20]:
+            for i, mc_df in enumerate(mc_results[:20]):
                 portfolio_fig.add_trace(go.Scatter(
                     x=mc_df["date"], y=mc_df["portfolio"],
-                    mode='lines',
-                    line=dict(color='rgba(255,255,255,0.05)', width=1),
-                    showlegend=False,
+                    mode='lines', name='Monte Carlo paths', legendgroup='mc',
+                    line=dict(color=CHART_SIMULATION, width=1), zorder=-1,
+                    showlegend=(i == 0),
                     hoverinfo='skip'
                 ))
-        portfolio_fig.update_layout(
-            template="plotly_dark",
-            margin=dict(l=60, r=30, t=40, b=40),
-            height=420,
-            dragmode="pan",
-            hovermode="x unified",
-            legend=dict(orientation="h", y=1.02, x=1, xanchor="right"),
-            yaxis=dict(title="USD", automargin=True),
-            xaxis=dict(
-                tickformat="%Y-%m-%d",
-                showticklabels=True,
-                tickfont=dict(color="#ccc"),
-                rangeselector=dict(
+        date_axis = _axis_style(showticklabels=True, hoverformat="%Y-%m-%d")
+        portfolio_fig.update_layout(**_layout_style(
+            legend=dict(orientation="h", y=1.02, yanchor="bottom", x=1, xanchor="right"),
+            yaxis=_axis_style(tickprefix="$", hoverformat=",.2f"),
+            xaxis={
+                **date_axis,
+                "rangeselector": dict(
                     buttons=list([
                         dict(count=1, label="1D", step="day", stepmode="backward"),
                         dict(count=7, label="1W", step="day", stepmode="backward"),
@@ -400,54 +402,45 @@ class Visualizer:
                         dict(count=1, label="1Y", step="year", stepmode="backward"),
                         dict(step="all", label="MAX")
                     ]),
-                    bgcolor="#2d2d2d",
-                    activecolor="#00ff88",
-                    y=1.12,
+                    bgcolor="#1b201e",
+                    activecolor="#1d5a42",
+                    y=1.02,
+                    yanchor="bottom",
                     x=0,
-                    font=dict(size=12)
+                    font=dict(size=12, color="#e8edeb")
                 )
-            )
-        )
+            }
+        ))
 
         drawdown_fig = go.Figure()
-        if "port_dd" not in self.df.columns:
-            self.df["port_dd"] = self.df["portfolio"] / self.df["portfolio"].cummax() - 1.0
         drawdown_fig.add_trace(go.Scatter(
             x=self.df["date"], y=self.df["port_dd"],
             mode='lines', name='Drawdown',
-            line=dict(color='#ff3366', width=1),
-            fill='tozeroy'
+            line=dict(color=CHART_DOWN, width=1.5),
+            fill='tozeroy',
+            fillcolor=CHART_DOWN_FILL
         ))
-        drawdown_fig.update_layout(
-            template="plotly_dark",
-            margin=dict(l=60, r=30, t=40, b=40),
-            height=320,
-            dragmode="pan",
-            hovermode="x",
-            legend=dict(orientation="h", y=1.02, x=1, xanchor="right"),
-            yaxis=dict(title="Drawdown", automargin=True, tickformat=".0%"),
-            xaxis=dict(tickformat="%Y-%m-%d")
-        )
+        drawdown_fig.update_layout(**_layout_style(
+            showlegend=False,
+            yaxis=_axis_style(tickformat=".0%", hoverformat=".2%"),
+            xaxis=date_axis
+        ))
 
         returns_fig = go.Figure()
-        df_monthly = self.df.set_index("date").resample("ME").last().reset_index()
-        monthly_ret = df_monthly.set_index("date")["portfolio"].pct_change().fillna(0)
-        colors = ['#00ff88' if v > 0 else '#ff3366' for v in monthly_ret.values]
+        monthly_ret = self.monthly_returns
+        colors = [CHART_UP if v > 0 else CHART_DOWN for v in monthly_ret.values]
         returns_fig.add_trace(go.Bar(
             x=monthly_ret.index, y=monthly_ret.values,
             name='Monthly Return',
             marker_color=colors
         ))
-        returns_fig.update_layout(
-            template="plotly_dark",
-            margin=dict(l=60, r=30, t=40, b=40),
-            height=320,
-            dragmode="pan",
-            hovermode="x",
-            legend=dict(orientation="h", y=1.02, x=1, xanchor="right"),
-            yaxis=dict(title="Return", automargin=True, tickformat=".1%"),
-            xaxis=dict(tickformat="%Y-%m-%d")
-        )
+        returns_fig.update_layout(**_layout_style(
+            showlegend=False,
+            bargap=0.3,
+            barcornerradius=3,
+            yaxis=_axis_style(tickformat=".0%", hoverformat=".2%"),
+            xaxis=date_axis
+        ))
 
         def to_json(fig):
             return json.dumps({
@@ -467,7 +460,7 @@ class Visualizer:
         first_period = list(data.values())[0]
         metric_names = list(first_period.keys())
         
-        html = "<table><thead><tr><th>Metric</th>"
+        html = "<table class='data-table'><thead><tr><th>Metric</th>"
         for period in data.keys():
             html += f"<th>{period}</th>"
         html += "</tr></thead><tbody>"
@@ -480,7 +473,7 @@ class Visualizer:
                 
                 # Color coding
                 cls = ""
-                if "%" in formatted:
+                if metric in SIGNED_METRICS and "%" in formatted:
                     if "-" in formatted: cls = "negative"
                     elif formatted != "0.00%": cls = "positive"
                 
@@ -506,7 +499,7 @@ class Visualizer:
             "P10 (Optimistic)": np.percentile(final_values, 90)
         }
         
-        html = "<table><thead><tr><th>Statistic</th><th>Value</th></tr></thead><tbody>"
+        html = "<table class='data-table'><thead><tr><th>Statistic</th><th>Value</th></tr></thead><tbody>"
         for k, v in stats.items():
             html += f"<tr><td class='metric-name'>{k}</td><td>${v:,.2f}</td></tr>"
         html += "</tbody></table>"

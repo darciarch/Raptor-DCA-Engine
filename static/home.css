@@ -1,0 +1,237 @@
+/* home.css - Ana sayfa ve strateji oluşturma adımları */
+
+.app-container {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 40px 24px 64px;
+}
+
+.view {
+    display: none;
+}
+
+.view.active {
+    display: block;
+}
+
+.view.narrow {
+    max-width: 640px;
+    margin: 0 auto;
+}
+
+.page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.page-head > div:first-child {
+    flex: 1 1 280px;
+}
+
+.page-head p {
+    max-width: 60ch;
+    margin-top: 6px;
+    color: var(--text-secondary);
+}
+
+.page-actions,
+.button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.button-row {
+    margin-top: 20px;
+}
+
+/* Rapor açılamadığında (ör. internet yokken) görünen uyarı */
+.notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 24px;
+    padding: 12px 16px;
+    background: var(--danger-soft);
+    border: 1px solid rgba(244, 112, 127, 0.35);
+    border-radius: var(--radius);
+}
+
+.notice span {
+    flex: 1 1 280px;
+    overflow-wrap: anywhere;
+}
+
+/* --- Karşılama --- */
+.action-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.action-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-height: 168px;
+    padding: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.action-card:hover {
+    background: var(--surface-2);
+    border-color: var(--border-strong);
+}
+
+.action-card .icon {
+    width: 22px;
+    height: 22px;
+    margin-bottom: auto;
+    color: var(--accent);
+}
+
+.action-title {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.action-text {
+    color: var(--text-secondary);
+}
+
+.action-card.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+}
+
+.action-card.primary:hover {
+    background: var(--accent-hover);
+}
+
+.action-card.primary .icon,
+.action-card.primary .action-text {
+    color: var(--accent-ink);
+}
+
+.load-card {
+    margin-top: 16px;
+}
+
+.load-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+/* --- Strateji oluşturucu --- */
+.params-grid {
+    display: grid;
+    gap: 16px;
+}
+
+.module-card {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 24px;
+    padding: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.module-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 18px 16px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 6px;
+}
+
+.save-bar {
+    position: sticky;
+    bottom: 16px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+    padding: 14px 20px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.save-bar label {
+    white-space: nowrap;
+}
+
+.save-bar input {
+    flex: 1;
+    min-width: 0;
+    background: var(--surface);
+}
+
+/* --- Önizleme --- */
+.preview-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.preview-card h2 {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+}
+
+.preview-card p {
+    margin-top: 4px;
+}
+
+@media (max-width: 760px) {
+    .app-container {
+        padding: 24px 12px 48px;
+    }
+
+    .action-grid,
+    .module-card {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .action-card {
+        min-height: 132px;
+    }
+
+    .module-card {
+        gap: 16px;
+    }
+
+    .save-bar {
+        flex-wrap: wrap;
+        bottom: 8px;
+    }
+
+    .save-bar input,
+    .save-bar .btn {
+        flex: 1 1 100%;
+    }
+}

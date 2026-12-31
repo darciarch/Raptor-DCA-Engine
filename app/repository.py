@@ -132,13 +132,13 @@ def get_all_session_ids():
 def get_active_sessions_summary():
     """Fetches summary data for all active sessions."""
     with get_db_connection() as conn:
-        rows = conn.execute("SELECT id, state_json, config_json, current_capital FROM sessions WHERE status = 'active'").fetchall()
+        rows = conn.execute("SELECT id, state_json, config_json, current_capital, holdings_json FROM sessions WHERE status = 'active'").fetchall()
     return rows
 
 def get_active_strategies_details():
     """Fetches details for active strategies."""
     with get_db_connection() as conn:
-        rows = conn.execute("SELECT id, strategy_name, current_capital, state_json, last_heartbeat FROM sessions WHERE status = 'active'").fetchall()
+        rows = conn.execute("SELECT id, strategy_name, current_capital, holdings_json, state_json, last_heartbeat FROM sessions WHERE status = 'active'").fetchall()
     return rows
 
 def get_all_sessions_ordered():
@@ -220,6 +220,11 @@ def bulk_insert_snapshots(data):
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             data
         )
+
+def delete_backtest_by_id(result_id):
+    """Deletes a single backtest result."""
+    with get_write_connection() as conn:
+        conn.execute("DELETE FROM backtest_history WHERE id = ?", (result_id,))
 
 def delete_backtest_history_by_name(custom_name):
     """Deletes backtest history by custom name."""

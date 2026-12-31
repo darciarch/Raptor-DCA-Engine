@@ -1,0 +1,149 @@
+/* report.css - Rapor ve tam ekran grafik sayfaları */
+
+/* --- Rapor --- */
+.container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 28px 24px 48px;
+}
+
+.report-head {
+    margin-bottom: 8px;
+}
+
+.report-head h1 {
+    overflow-wrap: anywhere;
+}
+
+.report-head p {
+    margin-top: 4px;
+    color: var(--text-secondary);
+}
+
+.range-overlay {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.range-overlay label {
+    white-space: nowrap;
+}
+
+.range-overlay input {
+    width: auto;
+    min-height: 32px;
+    font-size: 13px;
+}
+
+.card[data-chart] {
+    padding-bottom: 8px;
+}
+
+.card[data-chart] .card-header {
+    margin-bottom: 8px;
+}
+
+.chart-canvas {
+    width: 100%;
+    border-radius: var(--radius-sm);
+}
+
+/* Tıklanıp yakınlaştırmaya açılan grafik */
+.chart-canvas.active {
+    outline: 1px solid var(--accent);
+    outline-offset: 6px;
+}
+
+.split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+/* Sayılar sağa yaslı, böylece basamaklar alt alta gelir */
+.data-table th:not(:first-child),
+.data-table td:not(:first-child) {
+    text-align: right;
+}
+
+.guide {
+    margin: 0;
+}
+
+.guide dt {
+    font-weight: 500;
+}
+
+.guide dd {
+    margin: 2px 0 16px;
+    color: var(--text-secondary);
+}
+
+.guide dd:last-child {
+    margin-bottom: 0;
+}
+
+.debug label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+#debug-panel {
+    margin-top: 10px;
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+
+/* --- Tam ekran grafik --- */
+.fullscreen-page {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+}
+
+#chart-container {
+    flex: 1;
+    min-height: 0;
+    isolation: isolate; /* Grafiğin araç çubuğu, üstten açılan pencerenin önüne geçmesin */
+}
+
+@media (max-width: 900px) {
+    .split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .fullscreen-page .topbar {
+        flex-wrap: wrap;
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+
+    .fullscreen-page .topbar-right {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+}
+
+@media (max-width: 640px) {
+    .container {
+        padding: 20px 12px 40px;
+        gap: 12px;
+    }
+
+    .container .card {
+        padding: 14px;
+    }
+}

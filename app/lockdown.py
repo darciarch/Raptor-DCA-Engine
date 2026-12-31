@@ -1,4 +1,5 @@
 import json
+import threading
 import pandas as pd
 from datetime import datetime, timezone
 import traceback
@@ -11,12 +12,14 @@ from app.repository import (
     get_all_sessions_ordered, get_recent_backtests, get_recent_logs,
     get_backtest_by_id, create_session, get_global_snapshots,
     get_session_snapshots, get_session_trades, get_session_logs,
-    update_session_balance, delete_session, bulk_insert_snapshots
+    update_session_balance, delete_session, bulk_insert_snapshots,
+    delete_backtest_by_id
 )
 from app.time_manager import get_corrected_now
 from app.core import Strategy, Context, Portfolio, Indicators
 from app.strategy_loader import load_strategy_class
 from app.market_data import MarketDataFetcher
+from app.services.backtest_service import update_history_file
 from app.pnl_calculator import (
     calculate_holdings_value, calculate_equity, calculate_drawdown,
     calculate_max_drawdown, calculate_unrealized_pnl, calculate_net_pnl,
@@ -46,6 +49,23 @@ def _to_iso_utc(ts):
     except Exception:
         return str(ts)
 
+_SESSION_LOCKS = {}
+_SESSION_LOCKS_GUARD = threading.Lock()
+
+def session_lock(session_id):
+    """
+    Oturum başına tek kilit. Otomatik güncelleme sürerken yapılan alım, satım
+    veya para girişi, güncelleme eski durumu geri yazdığı için kaybolmasın.
+    """
+    with _SESSION_LOCKS_GUARD:
+        return _SESSION_LOCKS.setdefault(session_id, threading.RLock())
+
+def session_equity(cash, holdings, state):
+    """Toplam değer: nakit + eldeki varlıkların son fiyatla değeri."""
+    last_price = state.get('last_price') or 0.0
+    return (cash or 0.0) + sum(units * last_price for units in holdings.values())
+
+
 class LiveEngine:
     def __init__(self, session_id):
         self.session_id = session_id
@@ -72,6 +92,9 @@ class LiveEngine:
         
         StrategyClass = load_strategy_class(self.strategy_name)
         strategy = StrategyClass(self.config) if StrategyClass else None
+        if strategy:
+            # Hangi alımların yapıldığı gibi bilgiler önceki güncellemeden devam eder
+            strategy.load_state(state.get('strategy_state', {}))
         
         return state, holdings, current_capital, strategy
 
@@ -84,6 +107,10 @@ class LiveEngine:
         3. Process
         4. Commit State to DB
         """
+        with session_lock(self.session_id):
+            self._run_update_cycle()
+
+    def _run_update_cycle(self):
         # 1. Load State
         state, holdings, current_capital, strategy = self._load_state()
         if state is None:
@@ -131,7 +158,7 @@ class LiveEngine:
         state, holdings, current_capital = self._update_realtime_pnl(state, holdings, current_capital)
 
         # 5. Commit (Save State)
-        save_session_state(self.session_id, state, current_capital, holdings, last_heartbeat=datetime.utcnow())
+        save_session_state(self.session_id, state, current_capital, holdings, last_heartbeat=get_corrected_now())
         
         # 6. Cycle Log
         log_event(self.session_id, "Update Cycle Completed", "INFO")
@@ -170,7 +197,10 @@ class LiveEngine:
                 price=price,
                 fx_rate=1.0,
                 drawdown=state.get('drawdown', 0),
-                portfolio=Portfolio(cash=current_capital, invested_usd=holdings_val, units=holdings.get(ticker, 0)),
+                portfolio=Portfolio(
+                    cash=current_capital, invested_usd=holdings_val,
+                    cost_basis=state.get('cost_basis', 0.0), units=holdings.get(ticker, 0)
+                ),
                 I=Indicators(history_slice['close']),
                 history=history_slice,
                 state=state # Pass Persistent State
@@ -181,14 +211,15 @@ class LiveEngine:
             
             # D. Execute
             if actions:
-                for action in actions:
+                for index, action in enumerate(actions):
                     state, holdings, current_capital = self._execute_trade_safely(
-                        action, price, current_date, state, holdings, current_capital
+                        action, index, price, current_date, state, holdings, current_capital
                     )
             
             # E. Update State Markers
             state['last_processed_date'] = current_date.isoformat()
             state['last_price'] = price
+            state['strategy_state'] = strategy.dump_state()
             
             return state, holdings, current_capital
             
@@ -250,13 +281,17 @@ class LiveEngine:
             net_deposits=state.get('net_deposits', self.config.get('initial_capital', 10000))
         )
 
-    def _execute_trade_safely(self, action, price, date, state, holdings, current_capital):
+    def _execute_trade_safely(self, action, index, price, date, state, holdings, current_capital):
         act_type = action.get('type')
         amount_usd = float(action.get('amount', 0.0))
         ticker = self.config.get('ticker')
         
-        trade_key = f"{date.isoformat()}_{act_type}_{ticker}"
-        if state.get('last_trade_key') == trade_key:
+        # Aynı mum yeniden işlenirse yapılmış işlemler tekrarlanmaz.
+        # Sıra numarası, aynı gün gelen birden fazla alımı birbirinden ayırır.
+        candle_key = date.isoformat()
+        trade_key = f"{candle_key}_{index}_{act_type}_{ticker}"
+        done_keys = [k for k in state.get('trade_keys', []) if k.startswith(candle_key)]
+        if trade_key in done_keys:
             return state, holdings, current_capital
             
         current_units = holdings.get(ticker, 0.0)
@@ -269,6 +304,9 @@ class LiveEngine:
             
             record_trade(self.session_id, 'BUY', ticker, price, units, datetime.utcnow())
             log_event(self.session_id, f"BUY {units:.6f} {ticker} ($ {amount_usd:.0f})", "TRADE")
+            
+        elif act_type == 'buy':
+            log_event(self.session_id, f"Buy skipped: ${amount_usd:.0f} needed, ${current_capital:.0f} cash left", "WARNING")
             
         elif act_type == 'sell':
             units_to_sell = calculate_trade_units(amount_usd, price)
@@ -289,13 +327,17 @@ class LiveEngine:
             else:
                  log_event(self.session_id, f"Sell fail: Not enough units", "WARNING")
 
-        state['last_trade_key'] = trade_key
+        state['trade_keys'] = done_keys + [trade_key]
         return state, holdings, current_capital
 
     def execute_manual_trade(self, action_type, amount_usd):
         """
         Manually executes a trade (Buy/Sell) and updates state immediately.
         """
+        with session_lock(self.session_id):
+            return self._run_manual_trade(action_type, amount_usd)
+
+    def _run_manual_trade(self, action_type, amount_usd):
         # 1. Load State
         state, holdings, current_capital, strategy = self._load_state()
         if state is None:
@@ -361,7 +403,7 @@ class LiveEngine:
         equity = current_capital + holdings_val
         state = self._update_pnl_state(state, equity, holdings_val, current_capital)
         
-        save_session_state(self.session_id, state, current_capital, holdings, last_heartbeat=datetime.utcnow())
+        save_session_state(self.session_id, state, current_capital, holdings, last_heartbeat=get_corrected_now())
         
         # 6. Snapshot
         self._record_snapshot(date, equity, current_capital, holdings_val, state)
@@ -478,6 +520,7 @@ class LockdownService:
             'id': row['id'],
             'strategy_name': row['strategy_name'],
             'current_capital': row['current_capital'],
+            'equity': session_equity(row['current_capital'], holdings, state),
             'holdings_json': row['holdings_json'],
             'last_updated': _to_iso_utc(row['last_heartbeat']), # Use heartbeat as main update time
             'last_price': state.get('last_price'),
@@ -508,7 +551,8 @@ class LockdownService:
             state = json.loads(sess['state_json']) if sess['state_json'] else {}
             config = json.loads(sess['config_json']) if sess['config_json'] else {}
             
-            equity = state.get('equity', sess['current_capital'] or 0.0)
+            holdings = json.loads(sess['holdings_json']) if sess['holdings_json'] else {}
+            equity = session_equity(sess['current_capital'], holdings, state)
             pnl = state.get('net_pnl', 0.0)
             net_deposits = state.get('net_deposits', config.get('initial_capital', 0.0))
             
@@ -531,6 +575,7 @@ class LockdownService:
         
         for s in sessions:
             state = json.loads(s['state_json']) if s['state_json'] else {}
+            holdings = json.loads(s['holdings_json']) if s['holdings_json'] else {}
             
             # Calculate Status HTML (SSOT)
             last_heartbeat = s['last_heartbeat']
@@ -556,6 +601,7 @@ class LockdownService:
                 'id': s['id'],
                 'strategy_name': s['strategy_name'],
                 'current_capital': s['current_capital'],
+                'equity': session_equity(s['current_capital'], holdings, state),
                 'net_pnl': state.get('net_pnl', 0.0),
                 'net_pnl_pct': state.get('net_pnl_pct', 0.0),
                 'drawdown': state.get('max_drawdown', state.get('drawdown', 0.0)),
@@ -594,7 +640,8 @@ class LockdownService:
             s_dict['net_pnl'] = state.get('net_pnl', 0.0)
             s_dict['net_pnl_pct'] = state.get('net_pnl_pct', 0.0)
             s_dict['drawdown'] = state.get('max_drawdown', state.get('drawdown', 0.0))
-            s_dict['current_capital'] = s_dict.get('current_capital') or 0.0
+            holdings = json.loads(s_dict.get('holdings_json') or "{}")
+            s_dict['equity'] = session_equity(s_dict.get('current_capital'), holdings, state)
             processed_sessions.append(s_dict)
         
         return {
@@ -621,6 +668,24 @@ class LockdownService:
         backfill_session_history(session_id, config)
         return session_id
 
+    def find_active_sessions(self, result_id):
+        """Bu backtest'in stratejisiyle hâlâ çalışan oturumlar."""
+        row = get_backtest_by_id(result_id)
+        if not row:
+            return []
+        return [
+            {'id': s['id'], 'strategy_name': s['strategy_name']}
+            for s in get_active_strategies_details()
+            if s['strategy_name'] == row['strategy_name']
+        ]
+
+    def delete_backtest(self, result_id):
+        """Backtest sonucunu geçmişten siler; kayıtlı ayar dosyasına dokunmaz."""
+        row = get_backtest_by_id(result_id)
+        if row:
+            delete_backtest_by_id(result_id)
+            update_history_file(json.loads(row['config_json']).get('custom_name'))
+
     def get_global_chart_data(self):
         rows = get_global_snapshots()
             
@@ -642,8 +707,10 @@ class LockdownService:
             buckets[key][r['session_id']] = {'equity': r['equity'], 'net_deposits': r['net_deposits']}
 
         result = []
+        session_data = {}  # Her oturumun bilinen son değeri
         for key in sorted(buckets.keys()):
-            session_data = buckets[key]
+            # O saatte kaydı olmayan oturumlar toplamdan düşmesin, son değeriyle kalsın
+            session_data.update(buckets[key])
             total_equity = sum(d['equity'] for d in session_data.values())
             total_net_deposits = sum(d['net_deposits'] for d in session_data.values())
             result.append({
@@ -696,6 +763,10 @@ class LockdownService:
         return result
 
     def adjust_session_balance(self, session_id, amount, tx_type):
+        with session_lock(session_id):
+            self._apply_balance_change(session_id, amount, tx_type)
+
+    def _apply_balance_change(self, session_id, amount, tx_type):
         # Normalize amount
         if tx_type == 'WITHDRAW': amount = -abs(amount)
         else: amount = abs(amount)
@@ -705,15 +776,16 @@ class LockdownService:
 
         current_capital = row['current_capital']
         new_capital = current_capital + amount
+        if new_capital < 0:
+            raise ValueError(f"Not enough cash: ${current_capital:,.2f} available")
         
         state = json.loads(row['state_json']) if row['state_json'] else {}
         config = json.loads(row['config_json'])
         holdings = json.loads(row['holdings_json']) if row['holdings_json'] else {}
         
         state['net_deposits'] = state.get('net_deposits', config.get('initial_capital', 0)) + amount
-        last_price = state.get('last_price', 0)
-        holdings_val = sum(units * last_price for units in holdings.values())
-        equity = calculate_equity(new_capital, holdings_val)
+        equity = session_equity(new_capital, holdings, state)
+        holdings_val = equity - new_capital
         
         # DD/RunUp logic
         current_dd = state.get('drawdown', 0.0)
@@ -732,13 +804,14 @@ class LockdownService:
                         unrealized_pnl=state.get('unrealized_pnl', 0), net_deposits=state.get('net_deposits'))
 
     def delete_session_data(self, session_id):
-        delete_session(session_id)
-        
-        if session_id in self.manager.engines:
-            del self.manager.engines[session_id]
-            if self.manager.scheduler:
-                 try: self.manager.scheduler.remove_job(f"job_{session_id}")
-                 except: pass
+        with session_lock(session_id):
+            delete_session(session_id)
+            
+            if session_id in self.manager.engines:
+                del self.manager.engines[session_id]
+                if self.manager.scheduler:
+                     try: self.manager.scheduler.remove_job(f"job_{session_id}")
+                     except: pass
 
 lockdown_manager = LockdownManager()
 lockdown_service = LockdownService()

@@ -7,6 +7,9 @@ from typing import Dict, Any, List, Optional
 
 class Component:
     """Base class for strategy components."""
+    # Canlı oturumda iki güncelleme arasında saklanacak alanlar (JSON'a yazılabilmeli)
+    state_fields = ()
+
     def __init__(self, config: Dict[str, Any]):
         self.enabled = False
         self.config = config
@@ -22,6 +25,13 @@ class Component:
     def generate_actions(self, ctx) -> List[Dict[str, Any]]:
         """Called every tick to generate buy/sell actions."""
         return []
+
+    def dump_state(self) -> Dict[str, Any]:
+        return {name: getattr(self, name) for name in self.state_fields} if self.enabled else {}
+
+    def load_state(self, state: Dict[str, Any]) -> None:
+        for name, value in state.items():
+            setattr(self, name, value)
 
 # --- 1. Regime Detection ---
 class RegimeDetector(Component):
@@ -157,6 +167,8 @@ class VelocityFilter(Component):
 
 # --- 3. Initial Investment ---
 class InitialInvestor(Component):
+    state_fields = ("start_month", "invested_tranches")
+
     # ... (init same) ...
     def __init__(self, config: Dict[str, Any]):
         super().__init__(config)
@@ -169,8 +181,8 @@ class InitialInvestor(Component):
             self.schedule = [int(x.strip()) for x in self.schedule_str.split(",") if x.strip()]
             self.amount_per_tranche = self.total / self.tranches if self.tranches > 0 else 0
             
-            self.start_date = None
-            self.invested_tranches = set()
+            self.start_month = None  # yıl * 12 + ay
+            self.invested_tranches = []
 
     @classmethod
     def get_parameters(cls) -> List[Dict[str, Any]]:
@@ -193,10 +205,11 @@ class InitialInvestor(Component):
     def generate_actions(self, ctx) -> List[Dict[str, Any]]:
         if not self.enabled: return []
         
-        if self.start_date is None:
-            self.start_date = ctx.date
+        current_month = ctx.date.year * 12 + ctx.date.month
+        if self.start_month is None:
+            self.start_month = current_month
             
-        months_passed = (ctx.date.year - self.start_date.year) * 12 + (ctx.date.month - self.start_date.month) + 1
+        months_passed = current_month - self.start_month + 1
         
         actions = []
         if months_passed in self.schedule and months_passed not in self.invested_tranches:
@@ -205,12 +218,14 @@ class InitialInvestor(Component):
                 "amount": self.amount_per_tranche,
                 "reason": f"Tranche Month {months_passed}"
             })
-            self.invested_tranches.add(months_passed)
+            self.invested_tranches.append(months_passed)
             
         return actions
 
 # --- 4. Drawdown Buyer (Extra Buys) ---
 class DrawdownBuyer(Component):
+    state_fields = ("peak_price", "rules")
+
     # ... (init same) ...
     def __init__(self, config: Dict[str, Any]):
         super().__init__(config)
@@ -309,6 +324,8 @@ class DrawdownBuyer(Component):
 
 # --- 5. Grid Engine ---
 class GridEngine(Component):
+    state_fields = ("peak_price", "last_trigger_d")
+
     # ... (init same) ...
     def __init__(self, config: Dict[str, Any], velocity_filter: Optional[VelocityFilter] = None):
         super().__init__(config)
@@ -392,6 +409,8 @@ class GridEngine(Component):
 
 # --- 6. Harvest Module ---
 class HarvestModule(Component):
+    state_fields = ("levels",)
+
     # ... (init same) ...
     def __init__(self, config: Dict[str, Any]):
         super().__init__(config)

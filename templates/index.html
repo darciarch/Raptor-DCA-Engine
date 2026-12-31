@@ -1,429 +1,87 @@
 <!DOCTYPE html>
+{% from 'macros/ui.html' import head_assets, icon, brand, tool %}
 <html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fucking DCA - Dashboard</title>
-    <style>
-        :root {
-            --input-bg: #2d2d2d;
-            --border-color: #444;
-            --text-color: #eee;
-            --accent-color: #00ff88;
-            --neon-green: #00ff88;
-        }
-
-        body {
-            background-color: #111;
-            color: #eee;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            min-height: 100vh;
-            margin: 0;
-            padding: 20px;
-            box-sizing: border-box;
-        }
-
-        .app-container {
-            max-width: 1000px;
-            margin: 0 auto;
-            width: 100%;
-        }
-
-        .card {
-            background-color: #1e1e1e;
-            padding: 40px;
-            border-radius: 10px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-            width: 400px;
-            border: 1px solid #333;
-        }
-
-        h1 {
-            color: #00ff88;
-            text-align: center;
-            margin-bottom: 30px;
-            font-size: 24px;
-        }
-
-        .form-group {
-            margin-bottom: 20px;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 8px;
-            color: #aaa;
-            font-weight: 500;
-        }
-
-        select,
-        input {
-            width: 100%;
-            padding: 12px;
-            background: #2d2d2d;
-            border: 1px solid #444;
-            color: #fff;
-            border-radius: 5px;
-            font-size: 16px;
-            box-sizing: border-box;
-        }
-
-        select:focus,
-        input:focus {
-            border-color: #00ff88;
-            outline: none;
-        }
-
-        button {
-            width: 100%;
-            padding: 15px;
-            background: #00ff88;
-            color: #111;
-            border: none;
-            border-radius: 5px;
-            font-size: 18px;
-            font-weight: bold;
-            cursor: pointer;
-            transition: background 0.2s;
-            margin-top: 10px;
-        }
-
-        button:hover {
-            background: #00cc6a;
-        }
-
-        .btn-outline {
-            background: transparent;
-            border: 1px solid #00ff88;
-            color: #00ff88;
-        }
-
-        .btn-outline:hover {
-            background: rgba(0, 255, 136, 0.1);
-        }
-
-        .btn-sm {
-            padding: 8px 10px;
-            font-size: 0.9rem;
-            width: auto;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 1rem;
-        }
-
-        .footer {
-            text-align: center;
-            margin-top: 20px;
-            color: #555;
-            font-size: 12px;
-        }
-
-        /* New styles for the added elements, mimicking the existing ones */
-        .mb-4 {
-            margin-bottom: 20px;
-        }
-
-        /* Equivalent to form-group */
-        .form-label {
-            display: block;
-            margin-bottom: 8px;
-            color: #aaa;
-            font-weight: 500;
-        }
-
-        /* Equivalent to label */
-        .form-control,
-        .form-select {
-            width: 100%;
-            padding: 12px;
-            background: #2d2d2d;
-            border: 1px solid #444;
-            color: #fff;
-            border-radius: 5px;
-            font-size: 16px;
-            margin-bottom: 0.5rem;
-            font-size: 0.9rem;
-            color: #888;
-        }
-
-        input,
-        select {
-            width: 100%;
-            padding: 12px;
-            background: var(--input-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            color: var(--text-color);
-            font-size: 1rem;
-            transition: border-color 0.2s;
-            box-sizing: border-box;
-        }
-
-        input:focus,
-        select:focus {
-            outline: none;
-            border-color: var(--accent-color);
-        }
-
-        .form-text {
-            font-size: 0.8rem;
-            color: #666;
-            margin-top: 0.25rem;
-        }
-
-        /* Grid Layout for Params */
-        .params-grid {
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
-
-        .module-card {
-            background: #1a1a1a;
-            border: 1px solid #333;
-            border-radius: 8px;
-            overflow: hidden;
-        }
-
-        .module-header {
-            background: #252525;
-            padding: 12px 15px;
-            font-weight: 600;
-            color: var(--neon-green);
-            border-bottom: 1px solid #333;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            font-size: 0.9rem;
-        }
-
-        .module-body {
-            padding: 15px;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 15px;
-        }
-
-        .form-group {
-            margin-bottom: 0;
-        }
-
-        .form-group.full-width {
-            grid-column: span 2;
-        }
-
-        /* Views */
-        .view {
-            display: none;
-            animation: fadeIn 0.3s ease;
-        }
-
-        .view.active {
-            display: block;
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(10px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .card {
-            background: rgba(255, 255, 255, 0.03);
-            border-radius: 12px;
-            padding: 1.5rem;
-            margin-bottom: 1.5rem;
-            border: 1px solid var(--border-color);
-        }
-
-        .divider {
-            height: 1px;
-            background: var(--border-color);
-            margin: 2rem 0;
-        }
-
-        .badge {
-            background: rgba(0, 255, 136, 0.1);
-            color: var(--accent-color);
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 0.8rem;
-            margin-left: 8px;
-        }
-
-        /* Modal Styles */
-        .modal {
-            display: none;
-            position: fixed;
-            z-index: 1000;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            overflow: auto;
-            background-color: rgba(0, 0, 0, 0.8);
-            backdrop-filter: blur(5px);
-        }
-
-        .modal-content {
-            background-color: #1e1e1e;
-            margin: 10% auto;
-            padding: 0;
-            border: 1px solid #333;
-            width: 500px;
-            border-radius: 10px;
-            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.5);
-            animation: slideDown 0.3s ease;
-        }
-
-        @keyframes slideDown {
-            from {
-                transform: translateY(-50px);
-                opacity: 0;
-            }
-
-            to {
-                transform: translateY(0);
-                opacity: 1;
-            }
-        }
-
-        .modal-header {
-            padding: 15px 20px;
-            border-bottom: 1px solid #333;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .modal-header h3 {
-            margin: 0;
-            color: #fff;
-            font-size: 1.1rem;
-        }
-
-        .close-btn {
-            background: none;
-            border: none;
-            color: #888;
-            font-size: 1.5rem;
-            cursor: pointer;
-            padding: 0;
-            width: auto;
-            margin: 0;
-        }
-
-        .close-btn:hover {
-            color: #fff;
-        }
-
-        .list-container {
-            max-height: 400px;
-            overflow-y: auto;
-            padding: 10px;
-        }
-
-        .strategy-item {
-            padding: 12px 15px;
-            border-bottom: 1px solid #333;
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            transition: background 0.2s;
-        }
-
-        .strategy-item:last-child {
-            border-bottom: none;
-        }
-
-        .strategy-item:hover {
-            background: rgba(0, 255, 136, 0.05);
-        }
-
-        .strategy-name {
-            font-weight: 500;
-            color: #eee;
-        }
-
-        .strategy-meta {
-            font-size: 0.8rem;
-            color: #666;
-        }
-    </style>
+    <title>RaptorDCA Pro - Dashboard</title>
+    {{ head_assets() }}
+    <link href="{{ url_for('static', filename='home.css') }}" rel="stylesheet">
 </head>
 
 <body>
-    <div class="app-container">
-        <div class="header">
-            <div class="brand">Fucking DCA Pro</div>
-            <!-- Header buttons removed as requested -->
-        </div>
+    <header class="topbar brand-only">
+        {{ brand(show_version=false) }}
+    </header>
+
+    <main class="app-container">
 
         <!-- Strategy Selection Modal -->
         <div id="strategy-selector-modal" class="modal">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h3>Select Strategy Report</h3>
-                    <button class="close-btn" onclick="closeStrategySelector()">×</button>
+                    <h2>Select strategy report</h2>
+                    {{ tool('close', 'Close', 'closeStrategySelector()') }}
                 </div>
-                <div id="strategy-list" class="list-container">
-                    Loading...
-                </div>
+                <div id="strategy-list" class="modal-body flush"></div>
             </div>
         </div>
 
         <!-- VIEW: WELCOME -->
         <div id="view-welcome" class="view active">
-            <h2>Welcome Back</h2>
-            <p style="color: #888; margin-bottom: 2rem;">Select how you want to start your backtest session.</p>
+            {% if report_error %}
+            <div class="notice" role="alert">
+                <span>The report could not be opened. {{ report_error }}</span>
+                <a href="/report" class="btn btn-sm">Try again</a>
+            </div>
+            {% endif %}
+            <div class="page-head">
+                <div>
+                    <h1>Welcome back</h1>
+                    <p>Select how you want to start your backtest session.</p>
+                </div>
+            </div>
 
-            <button onclick="startNewStrategy()" class="btn btn-primary" style="margin-bottom: 1rem;">
-                ✨ Create New Strategy
-            </button>
+            <div class="action-grid">
+                <button type="button" onclick="startNewStrategy()" class="action-card primary">
+                    {{ icon('plus') }}
+                    <span class="action-title">Create new strategy</span>
+                    <span class="action-text">Set up the buy, grid and harvest rules, then run a backtest.</span>
+                </button>
+                <button type="button" onclick="openStrategySelector()" class="action-card">
+                    {{ icon('chart') }}
+                    <span class="action-title">Open a report</span>
+                    <span class="action-text">Pick a past strategy and see its charts and metrics again.</span>
+                </button>
+                <button type="button" onclick="window.location.href='/lockdown'" class="action-card">
+                    {{ icon('lock') }}
+                    <span class="action-title">Lockdown dashboard</span>
+                    <span class="action-text">Follow running sessions, trades and system logs.</span>
+                </button>
+            </div>
 
-            <button onclick="window.location.href='/lockdown'" class="btn btn-primary"
-                style="margin-bottom: 1rem; width: 100%; background: #ff9800; border: none; color: #000;">
-                🔒 Go to Lockdown Dashboard
-            </button>
-
-            <button onclick="openStrategySelector()" class="btn btn-outline"
-                style="margin-bottom: 2rem; width: 100%; border-color: #00ff88; color: #00ff88;">
-                Go to Report Dashboard
-            </button>
-
-            <div class="card">
-                <label>Load Existing Strategy</label>
-                <div style="display: flex; gap: 10px;">
+            <section class="card load-card">
+                <label for="saved-configs-welcome">Load existing strategy</label>
+                <div class="load-row">
                     <select id="saved-configs-welcome">
                         <option value="">Select a saved config...</option>
                     </select>
-                    <button onclick="loadSelectedStrategy()" class="btn btn-outline btn-sm">Load</button>
+                    <button type="button" onclick="loadSelectedStrategy()" class="btn">Load</button>
                 </div>
-            </div>
+            </section>
         </div>
 
         <!-- VIEW: CONFIG -->
         <div id="view-config" class="view">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                <h2>Strategy Builder</h2>
-                <div style="display: flex; gap: 10px;">
-                    <button onclick="shutdownServer()" class="btn btn-outline btn-sm"
-                        style="border-color: #ff4444; color: #ff4444;">🛑 Shutdown</button>
-                    <button onclick="goBack()" class="btn btn-outline btn-sm">Back</button>
+            <div class="page-head">
+                <div>
+                    <h1>Strategy builder</h1>
+                    <p>Turn each module on or off and set its values.</p>
+                </div>
+                <div class="page-actions">
+                    <button type="button" onclick="goBack()" class="btn btn-sm">{{ icon('arrow-left', 'icon-sm') }}Back</button>
+                    <button type="button" onclick="shutdownServer()" class="btn btn-danger btn-sm">{{ icon('power', 'icon-sm') }}Shutdown</button>
                 </div>
             </div>
 
@@ -434,67 +92,72 @@
                         <option value="Universal Strategy" selected>Universal Strategy</option>
                     </select>
                 </div>
-                <div id="params-container" class="params-grid" style="padding-top: 10px;">
+                <div id="params-container" class="params-grid">
                     <!-- Dynamic Params Injected Here -->
                 </div>
 
-                <div class="divider"></div>
-
-                <div class="form-group">
-                    <label>Save As (Name)</label>
+                <div class="save-bar">
+                    <label for="config-name">Save as</label>
                     <input type="text" name="custom_name" id="config-name" placeholder="e.g. My Aggressive BTC Grid">
-                </div>
-
-                <button onclick="saveAndContinue()" class="btn btn-primary">Save & Continue 👉</button>
-                <div class="form-text" style="margin-top: 50px; margin-bottom: 20px; color: #888;">
-                    <a href="javascript:void(0)" onclick="goBack()" style="color: #00ff88; text-decoration: none;">←
-                        Back to previous step</a>
+                    <button type="button" onclick="saveAndContinue()" class="btn btn-primary">Save and continue{{ icon('arrow-right', 'icon-sm') }}</button>
                 </div>
             </form>
         </div>
 
         <!-- VIEW: PREVIEW (Loaded Strategy) -->
-        <div id="view-preview" class="view">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                <h2>Strategy Ready</h2>
-                <button onclick="showView('view-welcome')" class="btn btn-outline btn-sm">Back</button>
-            </div>
-
-            <div class="card">
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                    <h3 id="preview-name" style="color: var(--accent-color); margin-bottom: 0.5rem;">Strategy Name</h3>
-                    <button onclick="renameStrategy()" class="btn btn-outline btn-sm">Rename</button>
+        <div id="view-preview" class="view narrow">
+            <div class="page-head">
+                <div>
+                    <h1>Strategy ready</h1>
+                    <p>Run it as it is, or edit the config first.</p>
                 </div>
-                <p id="preview-details" style="color: #888; font-size: 0.9rem;">Details...</p>
+                <div class="page-actions">
+                    <button type="button" onclick="showView('view-welcome')" class="btn btn-sm">{{ icon('arrow-left', 'icon-sm') }}Back</button>
+                </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-                <button onclick="editStrategy()" class="btn btn-outline">✏️ Edit Config</button>
-                <button onclick="goToMonteCarlo()" class="btn btn-primary">Run Simulation 🚀</button>
+            <div class="card preview-card">
+                <div>
+                    <h2 id="preview-name">Strategy Name</h2>
+                    <p id="preview-details" class="card-note">Details...</p>
+                </div>
+                <button type="button" onclick="renameStrategy()" class="btn btn-sm">Rename</button>
+            </div>
+
+            <div class="button-row">
+                <button type="button" onclick="goToMonteCarlo()" class="btn btn-primary">Run simulation{{ icon('arrow-right', 'icon-sm') }}</button>
+                <button type="button" onclick="editStrategy()" class="btn">{{ icon('edit', 'icon-sm') }}Edit config</button>
             </div>
         </div>
 
         <!-- VIEW: MONTE CARLO -->
-        <div id="view-monte-carlo" class="view">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                <h2>Simulation Settings</h2>
-                <button onclick="goBack()" class="btn btn-outline btn-sm">Back</button>
+        <div id="view-monte-carlo" class="view narrow">
+            <div class="page-head">
+                <div>
+                    <h1>Simulation settings</h1>
+                    <p>Monte Carlo reshuffles the strategy's daily returns to show how else it could have gone.</p>
+                </div>
+                <div class="page-actions">
+                    <button type="button" onclick="goBack()" class="btn btn-sm">{{ icon('arrow-left', 'icon-sm') }}Back</button>
+                </div>
             </div>
 
-            <form action="/run" method="post" id="run-form">
+            <form action="/run" method="post" id="run-form" onsubmit="showBusy()">
                 <!-- Hidden Inputs -->
                 <input type="hidden" name="strategy" id="hidden-strategy">
                 <div id="hidden-params"></div>
 
                 <div class="card">
                     <div class="form-group">
-                        <label>Monte Carlo Runs</label>
-                        <input type="number" name="mc_runs" value="50" min="0" max="1000">
+                        <label for="mc-runs">Monte Carlo runs</label>
+                        <input type="number" name="mc_runs" id="mc-runs" value="50" min="0" max="1000">
                         <div class="form-text">Number of random path simulations. 0 to skip.</div>
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary">Start Backtest ⚡️</button>
+                <div class="button-row">
+                    <button type="submit" class="btn btn-primary">Start backtest{{ icon('arrow-right', 'icon-sm') }}</button>
+                </div>
             </form>
         </div>
 
@@ -504,12 +167,17 @@
             <div id="selector-params"></div>
         </form>
 
-    </div>
+    </main>
+
+    <script src="{{ url_for('static', filename='busy.js') }}"></script>
+    <script src="{{ url_for('static', filename='escape.js') }}"></script>
 
     <script>
         // --- State ---
         let currentConfig = {};
         let currentParams = []; // Store param definitions
+        let selectableConfigs = []; // "Open a report" listesindeki ayarlar
+        let cameFromReport = false;
 
         // --- Init ---
         window.onload = async () => {
@@ -521,14 +189,9 @@
             if (editConfigStr) {
                 const config = JSON.parse(editConfigStr);
                 sessionStorage.removeItem('editConfig');
-                loadConfigIntoUI(config);
-            }
-
-            // Check for load_config param
-            const urlParams = new URLSearchParams(window.location.search);
-            const loadConfigName = urlParams.get('load_config');
-            if (loadConfigName) {
-                loadConfig(loadConfigName);
+                cameFromReport = true;
+                currentConfig = config;
+                editStrategy();
             }
         };
 
@@ -550,16 +213,8 @@
 
         function goBack() {
             const current = document.querySelector('.view.active').id;
-            if (current === 'view-config') {
-                // Check if we have a report available to go back to
-                fetch('/report/available').then(r => r.json()).then(data => {
-                    if (data.available) {
-                        // If we have a report, go back to it
-                        window.location.href = '/report';
-                    } else {
-                        showView(previousView);
-                    }
-                });
+            if (current === 'view-config' && cameFromReport) {
+                window.location.href = '/report';
                 return;
             }
 
@@ -572,37 +227,35 @@
             const list = document.getElementById('strategy-list');
             modal.style.display = 'block';
 
-            list.innerHTML = '<div style="color: #888;">Loading strategies...</div>';
+            list.innerHTML = '<div class="list-message">Loading strategies...</div>';
 
             fetch('/api/leaderboard')
                 .then(r => r.json())
                 .then(data => {
                     if (data.length === 0) {
-                        list.innerHTML = '<div style="color: #888;">No strategies found.</div>';
+                        list.innerHTML = '<div class="list-message">No strategies yet. Create one and run a backtest first.</div>';
                         return;
                     }
 
+                    selectableConfigs = data.map(item => item.config);
                     let html = '';
-                    data.forEach(item => {
+                    data.forEach((item, index) => {
                         const name = item.custom_name || item.strategy_name;
                         const cagr = item.metrics && item.metrics.cagr ? parseFloat(item.metrics.cagr).toFixed(2) + '%' : 'N/A';
                         const dd = item.metrics && item.metrics.max_dd ? parseFloat(item.metrics.max_dd).toFixed(2) + '%' : 'N/A';
 
-                        // Store config in data attribute safely
-                        const configStr = encodeURIComponent(JSON.stringify(item.config));
-
-                        html += `<div class="strategy-item" onclick="selectStrategy('${configStr}')">
-                            <div>
-                                <div class="strategy-name">${name}</div>
-                                <div class="strategy-meta">CAGR: <span style="color: #00ff88;">${cagr}</span> | DD: <span style="color: #ff4444;">${dd}</span></div>
+                        html += `<div class="list-item" onclick="selectStrategy(${index})">
+                            <div class="list-item-main">
+                                <div class="list-item-title">${escapeHtml(name)}</div>
+                                <div class="list-item-meta">CAGR ${cagr}, max drawdown ${dd}</div>
                             </div>
-                            <div style="color: #888;">➤</div>
+                            <svg class="icon text-muted" aria-hidden="true"><use href="/static/icons.svg#arrow-right"></use></svg>
                         </div>`;
                     });
                     list.innerHTML = html;
                 })
                 .catch(e => {
-                    list.innerHTML = `<div style="color: red;">Error: ${e}</div>`;
+                    list.innerHTML = `<div class="list-message text-red">Error: ${e}</div>`;
                 });
         }
 
@@ -610,9 +263,9 @@
             document.getElementById('strategy-selector-modal').style.display = 'none';
         }
 
-        function selectStrategy(configStr) {
+        function selectStrategy(index) {
             try {
-                const config = JSON.parse(decodeURIComponent(configStr));
+                const config = selectableConfigs[index];
 
                 // Populate hidden form and submit
                 const form = document.getElementById('selector-run-form');
@@ -649,6 +302,7 @@
                     paramsContainer.appendChild(input);
                 }
 
+                showBusy();
                 form.submit();
 
             } catch (e) {
@@ -677,7 +331,7 @@
             if (!name) return alert("Please select a strategy to load.");
 
             try {
-                const res = await fetch(`/config/load/${name}`);
+                const res = await fetch(`/config/load/${encodeURIComponent(name)}`);
                 if (!res.ok) throw new Error("Failed to load config");
                 currentConfig = await res.json();
 
@@ -687,7 +341,7 @@
 
                 // Update Preview
                 document.getElementById('preview-name').innerText = displayName;
-                const strategy = currentConfig._strategy || 'Unknown';
+                const strategy = currentConfig._strategy || 'Universal Strategy';
                 const ticker = currentConfig.ticker || 'Unknown';
                 document.getElementById('preview-details').innerText = `Base: ${strategy} | Ticker: ${ticker}`;
 
@@ -786,7 +440,7 @@
             // Hardcode Universal Strategy as it's the only one
             const strategy = "Universal Strategy";
             const container = document.getElementById('params-container');
-            container.innerHTML = '<div style="grid-column: span 2; color: #666;">Loading modules...</div>';
+            container.innerHTML = '<div class="list-message">Loading modules...</div>';
 
             try {
                 const res = await fetch(`/strategy_params/${strategy}`);
@@ -815,35 +469,34 @@
                     if (!params) return;
 
                     html += `<div class="module-card">
-                        <div class="module-header" style="color: #00ff88;">${cat}</div>
+                        <h2 class="module-header">${cat}</h2>
                         <div class="module-body">`;
 
                     params.forEach(p => {
-                        const isFullWidth = p.type === 'text' || (p.description && p.description.length > 50);
                         const depAttr = p.dependency ? `data-dep-name="${p.dependency.name}" data-dep-value="${p.dependency.value}"` : '';
 
-                        html += `<div class="form-group ${isFullWidth ? 'full-width' : ''}" id="group-${p.name}" ${depAttr}>
-                            <label>${p.label}</label>`;
+                        html += `<div class="form-group" id="group-${p.name}" ${depAttr}>
+                            <label for="param-${p.name}">${p.label}</label>`;
 
                         if (p.type === 'select') {
-                            html += `<select name="${p.name}" onchange="checkDependencies()">`;
+                            html += `<select id="param-${p.name}" name="${p.name}" onchange="checkDependencies()">`;
                             p.options.forEach(opt => {
                                 html += `<option value="${opt}" ${opt === p.default ? 'selected' : ''}>${opt}</option>`;
                             });
                             html += `</select>`;
                         } else if (p.type === 'boolean') {
-                            html += `<select name="${p.name}" onchange="checkDependencies()" class="toggle-select">
+                            html += `<select id="param-${p.name}" name="${p.name}" onchange="checkDependencies()" class="toggle-select">
                                 <option value="true" ${p.default === true ? 'selected' : ''}>Enabled</option>
                                 <option value="false" ${p.default === false ? 'selected' : ''}>Disabled</option>
                             </select>`;
                         } else {
-                            html += `<input type="${p.type}" name="${p.name}" value="${p.default}" 
+                            html += `<input id="param-${p.name}" type="${p.type}" name="${p.name}" value="${p.default}" 
                                 ${p.min !== undefined ? `min="${p.min}"` : ''} 
                                 ${p.max !== undefined ? `max="${p.max}"` : ''} 
                                 ${p.step !== undefined ? `step="${p.step}"` : ''}
                                 onchange="checkDependencies()">`;
                         }
-                        html += `<div class="form-text">${p.description || ''}</div></div>`;
+                        html += p.description ? `<div class="form-text">${p.description}</div></div>` : `</div>`;
                     });
 
                     html += `</div></div>`;
@@ -852,7 +505,7 @@
                 container.innerHTML = html;
                 checkDependencies();
             } catch (e) {
-                container.innerHTML = `<div style="color: red;">Error: ${e}</div>`;
+                container.innerHTML = `<div class="list-message text-red">Error: ${e}</div>`;
             }
         }
 
@@ -889,18 +542,20 @@
                 const res = await fetch('/config/list');
                 const data = await res.json();
                 let html = '<option value="">Select a saved config...</option>';
-                data.configs.forEach(c => html += `<option value="${c}">${c}</option>`);
+                data.configs.forEach(c => html += `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`);
                 select.innerHTML = html;
             } catch (e) { console.error(e); }
         }
 
         function prepareRunForm(config) {
-            document.getElementById('hidden-strategy').value = config._strategy;
+            document.getElementById('hidden-strategy').value = config._strategy || 'Universal Strategy';
+            if (config.mc_runs !== undefined) document.getElementById('mc-runs').value = config.mc_runs;
             const container = document.getElementById('hidden-params');
             container.innerHTML = '';
 
             Object.keys(config).forEach(key => {
-                if (key.startsWith('_')) return;
+                // Bu iki alanın formda kendi girişi var; gizli kopyası onu ezerdi
+                if (key.startsWith('_') || key === 'mc_runs' || key === 'strategy') return;
                 const input = document.createElement('input');
                 input.type = 'hidden';
                 input.name = key;

@@ -17,7 +17,8 @@ def is_port_in_use(port):
 def kill_process_on_port(port):
     try:
         # MacOS/Linux specific
-        command = f"lsof -t -i:{port}"
+        # Yalnızca portu dinleyen program; yoksa sayfası açık kalan tarayıcı da kapanır
+        command = f"lsof -t -iTCP:{port} -sTCP:LISTEN"
         pids = os.popen(command).read().strip().split('\n')
         for pid in pids:
             if pid:
@@ -27,7 +28,7 @@ def kill_process_on_port(port):
                 except ProcessLookupError:
                     pass
         time.sleep(1) # Wait for release
-        return True
+        return not is_port_in_use(port)
     except Exception as e:
         print(f"Failed to kill process on port {port}: {e}")
     return False
@@ -45,12 +46,12 @@ if __name__ == "__main__":
             print(f"Could not free port {PORT}. Trying {PORT+1}...")
             PORT += 1
 
-    print(f"Running on http://127.0.0.1:{PORT}")
+    print(f"Running on http://127.0.0.1:{PORT}/report")
     
     # Update the browser open function to use the correct port
     def open_browser_correct_port():
         import webbrowser
-        webbrowser.open_new(f"http://127.0.0.1:{PORT}")
+        webbrowser.open_new(f"http://127.0.0.1:{PORT}/report")
 
     Timer(1.5, open_browser_correct_port).start()
     

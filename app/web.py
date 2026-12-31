@@ -3,30 +3,41 @@ from flask import Flask, render_template, request, redirect, url_for, jsonify
 import os
 import json
 import webbrowser
-from threading import Timer
+from threading import Lock, Timer
 
 # Import Service
-from app.services.backtest_service import run_backtest_service
+from app.services.backtest_service import run_backtest_service, config_path, update_history_file, CONFIG_DIR
 
 # Import Strategy Loader (still needed for params API)
 from app.strategy_loader import list_strategies, load_strategy_class
 
 # Import Lockdown & DB
 from app.database import init_db, get_db_connection
-from app.lockdown import lockdown_manager
+from app.lockdown import lockdown_manager, _to_iso_utc
+from app.repository import get_recent_backtests
 
 app = Flask(__name__, template_folder="../templates", static_folder="../static")
 LAST_CONTEXT = {}
+REPORT_LOCK = Lock()
+
+# Geçmiş boşken ana sayfada açılan strateji (configs/ klasöründeki dosyanın adı)
+EXAMPLE_STRATEGY = "BTC DCA Example"
 
 # Initialize DB and Scheduler
 init_db()
 lockdown_manager.start()
 
 # --- Routes ---
+# Uygulamanın ana sayfası rapordur
 @app.route("/")
 def index():
+    return redirect(url_for("report_get"))
+
+# Yeni strateji oluşturma, kayıtlı strateji yükleme ve ayar düzenleme sayfası
+@app.route("/start")
+def start_page(report_error=None):
     strategies = list_strategies()
-    return render_template("index.html", strategies=strategies)
+    return render_template("index.html", strategies=strategies, report_error=report_error)
 
 @app.route("/run", methods=["POST"])
 def run_backtest():
@@ -49,22 +60,43 @@ def run_backtest():
         traceback.print_exc()
         return f"Error running backtest: {str(e)}", 500
 
+def _run_config(cfg):
+    """Kayıtlı ayarlarla backtest çalıştırır ve raporu günceller."""
+    global LAST_CONTEXT
+    LAST_CONTEXT = run_backtest_service(
+        cfg.get("_strategy"), cfg.get("custom_name"), cfg.get("ticker"), int(cfg.get("mc_runs", 50)), cfg
+    )
+
+def _home_config():
+    """Ana sayfada açılacak ayarlar: son çalıştırılan strateji, yoksa örnek strateji."""
+    recent = get_recent_backtests(limit=1)
+    if recent: return json.loads(recent[0]["config_json"])
+
+    example_file = config_path(EXAMPLE_STRATEGY)
+    if not os.path.exists(example_file): return None
+    with open(example_file, "r") as f: return json.load(f)
+
 @app.route("/fullscreen")
 def fullscreen():
     global LAST_CONTEXT
-    if not LAST_CONTEXT: return redirect(url_for('index'))
+    if not LAST_CONTEXT: return redirect(url_for('report_get'))
     mode = request.args.get('mode', 'all')
     return render_template("fullscreen.html", mode=mode, **LAST_CONTEXT)
 
 @app.route("/report")
 def report_get():
-    global LAST_CONTEXT
-    if not LAST_CONTEXT: return redirect(url_for('index'))
+    # Kilit, sayfa iki sekmede birden açılırsa backtest'in iki kez çalışmasını önler
+    with REPORT_LOCK:
+        if not LAST_CONTEXT:
+            try:
+                cfg = _home_config()
+                if not cfg: return redirect(url_for("start_page"))
+                _run_config(cfg)
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                return start_page(report_error=str(e)), 503
     return render_template("report.html", **LAST_CONTEXT)
-
-@app.route("/report/available")
-def report_available():
-    return jsonify({"available": bool(LAST_CONTEXT)})
 
 @app.route("/shutdown", methods=["POST"])
 def shutdown():
@@ -86,17 +118,18 @@ def save_config():
     config = data.get("config")
     if not name or not config: return jsonify({"error": "Missing name or config"}), 400
     
-    config_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "configs")
-    if not os.path.exists(config_dir): os.makedirs(config_dir)
+    try: filepath = config_path(name)
+    except ValueError as e: return jsonify({"error": str(e)}), 400
     
-    with open(os.path.join(config_dir, f"{name}.json"), "w") as f:
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    with open(filepath, "w") as f:
         json.dump(config, f, indent=4)
     return jsonify({"success": True})
 
 @app.route("/config/load/<name>")
 def load_config(name):
-    config_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "configs")
-    filepath = os.path.join(config_dir, f"{name}.json")
+    try: filepath = config_path(name)
+    except ValueError as e: return jsonify({"error": str(e)}), 400
     if not os.path.exists(filepath): return jsonify({"error": "Config not found"}), 404
         
     with open(filepath, "r") as f: config = json.load(f)
@@ -104,9 +137,8 @@ def load_config(name):
 
 @app.route("/config/list")
 def list_configs():
-    config_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "configs")
-    if not os.path.exists(config_dir): return jsonify({"configs": []})
-    configs = [f[:-5] for f in os.listdir(config_dir) if f.endswith(".json")]
+    if not os.path.exists(CONFIG_DIR): return jsonify({"configs": []})
+    configs = [f[:-5] for f in os.listdir(CONFIG_DIR) if f.endswith(".json")]
     return jsonify({"configs": configs})
 
 @app.route("/api/delete_strategy", methods=["POST"])
@@ -117,14 +149,14 @@ def delete_strategy():
         if not name: return jsonify({"error": "Name required"}), 400
         
         # 1. Delete Config File
-        config_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "configs")
-        config_file = os.path.join(config_dir, f"{name}.json")
+        config_file = config_path(name)
         if os.path.exists(config_file):
             os.remove(config_file)
             
         # 2. Delete from DB
         with get_db_connection(commit=True) as conn:
             conn.execute("DELETE FROM backtest_history WHERE json_extract(config_json, '$.custom_name') = ?", (name,))
+        update_history_file(name)
         
         return jsonify({"status": "success"})
     except Exception as e:
@@ -163,6 +195,7 @@ def _build_history(dedup=True, mode="latest"):
                 metrics.setdefault('cagr', 0)
                 metrics.setdefault('max_dd', 0)
                 rec['metrics'] = metrics
+                rec['timestamp'] = _to_iso_utc(rec['timestamp'])
                 
                 history.append(rec)
             except: continue
@@ -218,16 +251,11 @@ def run_history(id):
     
     if not row: return "History not found", 404
     
-    cfg = json.loads(row['config_json'])
-    strategy_name = row['strategy_name']
-    custom_name = cfg.get('custom_name')
-    ticker = cfg.get('ticker')
-    
     # Run Service directly
     try:
-        global LAST_CONTEXT
-        LAST_CONTEXT = run_backtest_service(strategy_name, custom_name, ticker, 50, cfg)
-        return render_template("report.html", **LAST_CONTEXT)
+        _run_config(json.loads(row['config_json']))
+        # Bu çalıştırma eski kaydın yerine geçti; sayfa yenilenince rapor yine açılsın
+        return redirect(url_for("report_get"))
     except Exception as e:
         return f"Error re-running history: {str(e)}", 500
 
@@ -236,7 +264,7 @@ from app.lockdown_routes import lockdown_bp
 app.register_blueprint(lockdown_bp)
 
 def open_browser():
-    webbrowser.open_new("http://127.0.0.1:5000")
+    webbrowser.open_new("http://127.0.0.1:5000/report")
 
 if __name__ == "__main__":
     Timer(1, open_browser).start()

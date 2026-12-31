@@ -77,6 +77,13 @@ class UniversalStrategy(Strategy):
         
         self.components = [self.initial_invest, self.drawdown_buy, self.grid, self.harvest]
 
+    def dump_state(self) -> Dict[str, Any]:
+        return {type(c).__name__: c.dump_state() for c in self.components}
+
+    def load_state(self, state: Dict[str, Any]):
+        for c in self.components:
+            c.load_state(state.get(type(c).__name__, {}))
+
     def next(self, ctx: Context) -> List[Dict[str, Any]]:
         actions = []
         
@@ -86,7 +93,7 @@ class UniversalStrategy(Strategy):
             
         # --- 1. Risk Management Checks (High Priority) ---
         if ctx.portfolio.units > 0:
-            avg_cost = ctx.portfolio.invested_usd / ctx.portfolio.units
+            avg_cost = ctx.portfolio.cost_basis / ctx.portfolio.units
             current_price = ctx.price
             
             # Persistent State for Trailing Stop
@@ -174,3 +181,4 @@ class UniversalStrategy(Strategy):
 
     def _reset_state(self, ctx: Context):
         ctx.state['trailing_high'] = 0.0
+        self.harvest.levels = []  # Pozisyon kapandı; eski alımların satış seviyeleri geçersiz

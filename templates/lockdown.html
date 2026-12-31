@@ -1,4 +1,6 @@
 <!DOCTYPE html>
+{% from 'macros/ui.html' import head_assets, icon, tool %}
+{% macro money(value) %}{{ '-' if value < 0 }}${{ '{:,.0f}'.format(value | abs) }}{% endmacro %}
 <html lang="en">
 
 <head>
@@ -10,495 +12,144 @@
     <meta http-equiv="Expires" content="0" />
     <!-- Plotly CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.24.1/plotly.min.js"></script>
-    <!-- Modern Font: Inter + JetBrains Mono -->
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
-        rel="stylesheet">
-    <style>
-        :root {
-            --bg-dark: #09090b;
-            --bg-panel: #18181b;
-            --bg-hover: #27272a;
-            --border: #3f3f46;
-            --accent: #10b981;
-            /* Emerald 500 */
-            --danger: #ef4444;
-            /* Red 500 */
-            --warning: #f59e0b;
-            /* Amber 500 */
-            --text-main: #e4e4e7;
-            --text-muted: #a1a1aa;
-        }
-
-        body {
-            background-color: var(--bg-dark);
-            color: var(--text-main);
-            font-family: 'Inter', sans-serif;
-            margin: 0;
-            overflow: hidden;
-        }
-
-        /* Layout */
-        .grid {
-            display: grid;
-            grid-template-columns: 280px 1fr;
-            height: 100vh;
-        }
-
-        .sidebar {
-            background-color: var(--bg-panel);
-            border-right: 1px solid var(--border);
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            /* Disable global scroll */
-        }
-
-        #sidebar-content {
-            flex: 1;
-            overflow-y: auto;
-            margin-bottom: 20px;
-        }
-
-        #sidebar-footer {
-            margin-top: auto;
-            padding-top: 20px;
-            border-top: 1px solid var(--border);
-        }
-
-        .main-content {
-            padding: 30px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
-
-        /* Sidebar Items */
-        .session-item {
-            padding: 12px;
-            border-radius: 6px;
-            margin-bottom: 8px;
-            cursor: pointer;
-            background: #202025;
-            transition: 0.2s;
-            border: 1px solid transparent;
-        }
-
-        .session-item:hover {
-            background-color: var(--bg-hover);
-        }
-
-        .session-item.active {
-            border-color: var(--accent);
-            background-color: rgba(16, 185, 129, 0.1);
-        }
-
-        .session-name {
-            font-weight: 600;
-            font-size: 0.9rem;
-            margin-bottom: 4px;
-        }
-
-        .session-meta {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.75rem;
-            color: var(--text-muted);
-        }
-
-        /* Cards & Stats */
-        .card {
-            background-color: var(--bg-panel);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 20px;
-        }
-
-        .status-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 15px;
-            margin-bottom: 20px;
-        }
-
-        .stat-box {
-            background: rgba(255, 255, 255, 0.03);
-            padding: 15px;
-            border-radius: 6px;
-            border: 1px solid var(--border);
-        }
-
-        .stat-label {
-            font-size: 0.7rem;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            margin-bottom: 5px;
-        }
-
-        .stat-value {
-            font-size: 1.4rem;
-            font-weight: 700;
-            color: #fff;
-            font-family: 'JetBrains Mono', monospace;
-        }
-
-        /* Typography Utilities */
-        .monospace {
-            font-family: 'JetBrains Mono', monospace;
-        }
-
-        .text-green {
-            color: var(--accent) !important;
-        }
-
-        .text-red {
-            color: var(--danger) !important;
-        }
-
-        .text-orange {
-            color: var(--warning) !important;
-        }
-
-        .text-muted {
-            color: var(--text-muted) !important;
-        }
-
-        .text-bright {
-            color: #fff !important;
-        }
-
-        /* Tables */
-        .trade-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.85rem;
-        }
-
-        .trade-table th {
-            text-align: left;
-            padding: 10px;
-            color: var(--text-muted);
-            border-bottom: 1px solid var(--border);
-            font-weight: 500;
-        }
-
-        .trade-table td {
-            padding: 8px 10px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-        }
-
-        /* Badges */
-        .badge-buy {
-            background: rgba(16, 185, 129, 0.2);
-            color: var(--accent);
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-weight: 700;
-            font-size: 0.75rem;
-        }
-
-        .badge-sell {
-            background: rgba(239, 68, 68, 0.2);
-            color: var(--danger);
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-weight: 700;
-            font-size: 0.75rem;
-        }
-
-        .badge-deposit {
-            background: rgba(59, 130, 246, 0.2);
-            color: #60a5fa;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 0.75rem;
-        }
-
-        .badge-withdraw {
-            background: rgba(245, 158, 11, 0.2);
-            color: var(--warning);
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 0.75rem;
-        }
-
-        /* Buttons */
-        .btn {
-            background: var(--accent);
-            color: #000;
-            border: none;
-            padding: 8px 16px;
-            border-radius: 6px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-
-        .btn:hover {
-            opacity: 0.9;
-        }
-
-        .btn-outline {
-            background: transparent;
-            border: 1px solid var(--border);
-            color: var(--text-muted);
-        }
-
-        .btn-outline:hover {
-            border-color: var(--text-main);
-            color: var(--text-main);
-        }
-
-        .btn-secondary {
-            background: #333;
-            color: #eee;
-        }
-
-        .btn-secondary:hover {
-            background: #444;
-        }
-
-        .btn-danger {
-            background: rgba(239, 68, 68, 0.2);
-            color: var(--danger);
-            border: 1px solid var(--danger);
-        }
-
-        .btn-danger:hover {
-            background: var(--danger);
-            color: #fff;
-        }
-
-        /* Logs */
-        .log-container {
-            height: 200px;
-            overflow-y: auto;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.75rem;
-            background: #111;
-            padding: 10px;
-            border-radius: 4px;
-            border: 1px solid var(--border);
-        }
-
-        .log-line {
-            margin-bottom: 4px;
-            display: flex;
-            gap: 10px;
-        }
-
-        /* Scrollbar */
-        ::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background: #333;
-            border-radius: 3px;
-        }
-
-        /* Modal Styles */
-        .modal {
-            display: none;
-            position: fixed;
-            z-index: 1000;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.7);
-            align-items: center;
-            justify-content: center;
-        }
-
-        .modal-content {
-            background: #1e1e1e;
-            padding: 20px;
-            border: 1px solid #333;
-            border-radius: 8px;
-            width: 400px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
-        }
-
-        .form-control {
-            width: 100%;
-            background: #111;
-            border: 1px solid #333;
-            color: #eee;
-            padding: 8px;
-            border-radius: 4px;
-            margin-top: 5px;
-        }
-
-        .btn-xs {
-            background: #222;
-            border: 1px solid #444;
-            color: #888;
-            padding: 2px 8px;
-            font-size: 0.7rem;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-
-        .btn-xs:hover {
-            background: #333;
-            color: #fff;
-        }
-
-        .btn-xs.active {
-            background: var(--accent);
-            color: #000;
-            border-color: var(--accent);
-        }
-    </style>
+    {{ head_assets() }}
+    <link href="{{ url_for('static', filename='lockdown.css') }}" rel="stylesheet">
 </head>
 
 <body>
     <div class="grid">
         <!-- Sidebar -->
-        <div class="sidebar">
-            <div
-                style="font-size: 1.2rem; font-weight: bold; color: var(--accent); margin-bottom: 30px; display:flex; align-items:center; gap:10px;">
-                <span>🔓</span> Lockdown
-            </div>
+        <aside class="sidebar">
+            <div class="sidebar-title">{{ icon('lock') }}Lockdown</div>
 
             <div id="sidebar-content">
-                <div class="stat-label">Active Sessions</div>
+                <h2 class="sidebar-label">Active sessions</h2>
                 <div id="session-list">
                     {% for s in sessions %}
-                    <div class="session-item" onclick="loadSession('{{ s.id }}')" style="position: relative;">
-                        <div class="session-name">{{ s.strategy_name }}</div>
-                        <div class="session-meta">
-                            <span class="monospace">${{ "{:,.0f}".format(s.current_capital) }}</span>
-                            <span class="text-green">● Live</span>
+                    <div class="session-item" data-id="{{ s.id }}" onclick="loadSession('{{ s.id }}')">
+                        <div class="session-main">
+                            <div class="session-name">{{ s.strategy_name }}</div>
+                            <div class="session-meta">
+                                <span>{{ money(s.equity) }}</span>
+                                <span class="text-green">● Live</span>
+                            </div>
                         </div>
-                        <button onclick="event.stopPropagation(); deleteSession('{{ s.id }}')"
-                            style="position: absolute; top: 10px; right: 10px; background:none; border:none; color:#666; cursor:pointer; font-size: 1.2rem; line-height: 1;">&times;</button>
+                        <button type="button" class="item-close" aria-label="Stop and delete session"
+                            onclick="event.stopPropagation(); deleteSession('{{ s.id }}')">{{ icon('close', 'icon-sm') }}</button>
                     </div>
+                    {% else %}
+                    <p class="sidebar-empty">No active sessions.</p>
                     {% endfor %}
                 </div>
 
-                <div class="stat-label" style="margin-top: 30px;">Backtest History</div>
+                <h2 class="sidebar-label">Backtest history</h2>
                 <div id="backtest-list">
                     {% for b in recent_backtests %}
                     <div class="session-item" onclick="initLockdownFromBacktest('{{ b.id }}')">
-                        <div class="session-name">{{ b.strategy_name }}</div>
-                        <div class="session-meta">
-                            <span>{{ b.ticker }}</span>
-                            <button onclick="event.stopPropagation(); deleteBacktest('{{ b.id }}')"
-                                style="background:none; border:none; color:#444;">&times;</button>
+                        <div class="session-main">
+                            <div class="session-name">{{ b.strategy_name }}</div>
+                            <div class="session-meta"><span>{{ b.ticker }}</span></div>
                         </div>
+                        <button type="button" class="item-close" aria-label="Delete backtest"
+                            onclick="event.stopPropagation(); deleteBacktest('{{ b.id }}', this)">{{ icon('close', 'icon-sm') }}</button>
                     </div>
+                    {% else %}
+                    <p class="sidebar-empty">No backtests yet.</p>
                     {% endfor %}
                 </div>
             </div>
-            <div id="sidebar-footer" style="display:flex; gap:10px;">
-                <button class="btn btn-secondary" style="flex:1; padding: 6px; font-size: 0.8rem;"
-                    onclick="openSettings()">⚙️ Settings</button>
-                <button class="btn btn-danger" style="flex:1; padding: 6px; font-size: 0.8rem;"
-                    onclick="window.location.href='/'">Exit</button>
+            <div id="sidebar-footer">
+                <button type="button" class="btn btn-sm" onclick="openSettings()">{{ icon('settings', 'icon-sm') }}Settings</button>
+                <button type="button" class="btn btn-sm" onclick="window.location.href='/'">{{ icon('home', 'icon-sm') }}Exit</button>
             </div>
-        </div>
+        </aside>
 
-        <!-- Main Content -->
-        <!-- Main Content -->
         <!-- Global Portfolio Section -->
-        <div class="main-content" id="empty-view" style="display:flex; flex-direction:column; gap:20px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <h3 style="margin:0;">Lockdown Overview</h3>
-                <div style="display:flex; gap:10px;">
-                    <button class="btn-xs" id="global-sync-btn" onclick="syncAllSessions()">⟳ Force Sync</button>
-                    <button class="btn-xs active" id="btn-global-val" onclick="toggleGlobalChart('value')">Total
-                        Value</button>
-                    <button class="btn-xs" id="btn-global-pnl" onclick="toggleGlobalChart('pnl')">Total PnL</button>
-                </div>
+        <main class="main-content" id="empty-view">
+            <div class="view-head">
+                <h1>Lockdown overview</h1>
+                <button type="button" class="btn btn-sm" id="global-sync-btn" onclick="syncAllSessions()">{{ icon('refresh', 'icon-sm') }}<span class="btn-label">Force Sync</span></button>
             </div>
 
-            <div class="card">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+            <section class="card">
+                <div class="global-head">
                     <div>
-                        <div class="stat-label">Global Portfolio Performance</div>
-                        <div style="display:flex; align-items:baseline; gap:15px;">
-                            <div class="stat-value text-bright" id="global-total-val" style="font-size:1.8rem;">$0.00
-                            </div>
-                            <div id="global-change-container"
-                                style="display:flex; flex-direction:column; font-size:0.8rem;">
+                        <div class="stat-label">Global portfolio performance</div>
+                        <div class="global-figure">
+                            <div class="stat-value" id="global-total-val">$0.00</div>
+                            <div id="global-change-container">
                                 <span id="global-change-val" class="monospace text-muted">+$0.00</span>
                                 <span id="global-change-pct" class="monospace text-muted">(0.00%)</span>
                             </div>
                         </div>
                     </div>
-                    <div style="text-align:right;">
+                    <div class="global-max">
                         <div class="stat-label" id="global-max-label">All-Time High</div>
-                        <div class="stat-value text-muted" id="global-max-val" style="font-size:1.1rem;">$0.00</div>
+                        <div id="global-max-val">$0.00</div>
                     </div>
                 </div>
 
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                    <div style="display:flex; gap:5px;">
-                        <button class="btn-xs" onclick="setGlobalRange('1D')">1D</button>
-                        <button class="btn-xs" onclick="setGlobalRange('1W')">1W</button>
-                        <button class="btn-xs" onclick="setGlobalRange('1M')">1M</button>
-                        <button class="btn-xs" onclick="setGlobalRange('3M')">3M</button>
-                        <button class="btn-xs" onclick="setGlobalRange('YTD')">YTD</button>
-                        <button class="btn-xs active" onclick="setGlobalRange('ALL')">ALL</button>
+                <div class="chart-controls">
+                    <div class="segmented" role="group" aria-label="Time range">
+                        {% for range in ['1D', '1W', '1M', '3M', 'YTD', 'ALL'] %}
+                        <button type="button" class="btn-xs {{ 'active' if range == 'ALL' }}" onclick="setGlobalRange('{{ range }}')">{{ range }}</button>
+                        {% endfor %}
+                    </div>
+                    <div class="segmented" role="group" aria-label="Chart data">
+                        <button type="button" class="btn-xs active" id="btn-global-val" onclick="toggleGlobalChart('value')">Total Value</button>
+                        <button type="button" class="btn-xs" id="btn-global-pnl" onclick="toggleGlobalChart('pnl')">Total PnL</button>
                     </div>
                 </div>
 
                 <!-- Fixed height and width for chart container -->
-                <div id="global-chart" style="height: 350px; width: 100%;"></div>
-            </div>
+                <div id="global-chart"></div>
+            </section>
 
             <!-- Strategy List Table -->
-            <div class="card">
-                <div class="stat-label" style="margin-bottom:15px;">Active Strategies</div>
-                <table class="trade-table">
-                    <thead>
-                        <tr>
-                            <th>Strategy Name</th>
-                            <th>Capital</th>
-                            <th>Net PnL</th>
-                            <th>Drawdown</th>
-                            <th>Last Sync</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for s in sessions %}
-                        <tr onclick="loadSession('{{ s.id }}')" style="cursor:pointer; transition:background 0.2s;"
-                            onmouseover="this.style.background='rgba(255,255,255,0.05)'"
-                            onmouseout="this.style.background='transparent'">
-                            <td class="session-name">{{ s.strategy_name }}</td>
-                            <td class="monospace text-bright">${{ "{:,.0f}".format(s.current_capital or 0) }}</td>
-                            <td class="monospace {{ 'text-green' if s.net_pnl >= 0 else 'text-red' }}">
-                                ${{ "{:,.0f}".format(s.net_pnl) }} ({{ "{:.2f}".format(s.net_pnl_pct * 100) }}%)
-                            </td>
-                            <td class="monospace text-red">{{ "{:.2f}".format(s.drawdown * 100) }}%</td>
-                            <td class="monospace text-muted" style="font-size:0.75rem;">{{ s.last_heartbeat or '-' }}
-                            </td>
-                            <td>
-                                <button class="btn-xs"
-                                    onclick="event.stopPropagation(); loadSession('{{ s.id }}')">View</button>
-                                <button class="btn-xs" style="color:var(--danger); border-color:var(--danger);"
-                                    onclick="event.stopPropagation(); deleteSession('{{ s.id }}')">Stop</button>
-                            </td>
-                        </tr>
-                        {% else %}
-                        <tr>
-                            <td colspan="6" style="text-align:center; padding:20px; color:var(--text-muted);">No active
-                                strategies. Start one from Backtest History.</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+            <section class="card">
+                <h2 class="card-title">Active strategies</h2>
+                <div class="table-scroll">
+                    <table class="trade-table data-table strategies-table">
+                        <thead>
+                            <tr>
+                                <th>Strategy name</th>
+                                <th>Capital</th>
+                                <th>Net PnL</th>
+                                <th>Drawdown</th>
+                                <th>Last sync</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in sessions %}
+                            <tr onclick="loadSession('{{ s.id }}')">
+                                <td class="session-name">{{ s.strategy_name }}</td>
+                                <td>{{ money(s.equity) }}</td>
+                                <td class="{{ 'text-green' if s.net_pnl >= 0 else 'text-red' }}">
+                                    {{ money(s.net_pnl) }} ({{ "{:.2f}".format(s.net_pnl_pct * 100) }}%)
+                                </td>
+                                <td>{{ "{:.2f}".format(s.drawdown * 100) }}%</td>
+                                <td class="text-muted">{{ s.last_heartbeat or '-' }}</td>
+                                <td>
+                                    <button type="button" class="btn-xs"
+                                        onclick="event.stopPropagation(); loadSession('{{ s.id }}')">View</button>
+                                    <button type="button" class="btn-xs danger"
+                                        onclick="event.stopPropagation(); deleteSession('{{ s.id }}')">Stop</button>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="empty">No active strategies. Start one from Backtest History.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
-            <div class="card">
-                <div class="stat-label" style="margin-bottom:10px;">Global System Logs</div>
-                <div class="log-container" id="global-log-container" style="height:240px;">
+            <section class="card">
+                <h2 class="card-title">Global system logs</h2>
+                <div class="log-container" id="global-log-container">
                     {% for l in global_logs %}
                     <div class="log-line text-muted">
                         <span class="log-time">[{{ l.timestamp }}]</span>
@@ -507,164 +158,133 @@
                     </div>
                     {% endfor %}
                 </div>
-            </div>
-        </div>
+            </section>
+        </main>
 
         <!-- Detail View (Moved INSIDE Grid) -->
-        <div class="main-content" id="detail-view" style="display: none;">
+        <main class="main-content" id="detail-view" style="display: none;">
             <!-- Header -->
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <button type="button" class="btn btn-ghost btn-sm back-btn" onclick="closeSession()">{{ icon('arrow-left', 'icon-sm') }}Back to Main</button>
+            <div class="view-head">
                 <div>
-                    <h1 id="s-name" style="margin: 0; font-size: 1.8rem;">Strategy Name</h1>
-                    <div
-                        style="display: flex; flex-direction: column; gap: 2px; margin-top: 5px; font-size: 0.85rem; color: var(--text-muted);">
-                        <span>Last Update: <span id="s-last-price" class="monospace text-bright">-</span></span>
-                        <span>Sync: <span id="s-last-sync" class="monospace">-</span></span>
+                    <h1 id="s-name">Strategy Name</h1>
+                    <div class="session-status">
+                        <span>Last update <span id="s-last-price" class="text-bright">-</span></span>
+                        <span>Sync <span id="s-last-sync">-</span></span>
                     </div>
                 </div>
-                <div style="display: flex; gap: 10px;">
-                    <button class="btn btn-outline" style="color:var(--accent); border-color:var(--accent);"
-                        onclick="manualTrade('buy')">Buy</button>
-                    <button class="btn btn-outline" style="color:var(--danger); border-color:var(--danger);"
-                        onclick="manualTrade('sell')">Sell</button>
-                    <div style="width: 1px; background: var(--border); margin: 0 5px;"></div>
-                    <button class="btn btn-outline" onclick="adjustBalance(true)">+ Deposit</button>
-                    <button class="btn btn-outline" onclick="adjustBalance(false)">- Withdraw</button>
-                    <button id="sync-btn" class="btn" onclick="syncSession()">⟳ Sync</button>
-                    <button class="btn btn-secondary" onclick="closeSession()">Back to Main</button>
+                <div class="session-actions">
+                    <button type="button" class="btn btn-sm" onclick="manualTrade('buy')"><span class="dot up"></span>Buy</button>
+                    <button type="button" class="btn btn-sm" onclick="manualTrade('sell')"><span class="dot down"></span>Sell</button>
+                    <span class="action-divider"></span>
+                    <button type="button" class="btn btn-sm" onclick="adjustBalance(true)">{{ icon('plus', 'icon-sm') }}Deposit</button>
+                    <button type="button" class="btn btn-sm" onclick="adjustBalance(false)">{{ icon('minus', 'icon-sm') }}Withdraw</button>
+                    <button type="button" id="sync-btn" class="btn btn-primary btn-sm" onclick="syncSession()">{{ icon('refresh', 'icon-sm') }}<span class="btn-label">Sync</span></button>
                 </div>
             </div>
 
             <!-- KPIs -->
-            <div class="status-grid">
-                <div class="stat-box">
-                    <div class="stat-label">Total Capital</div>
-                    <div class="stat-value text-bright" id="s-capital">$0.00</div>
+            <div class="stat-grid">
+                <div class="stat-tile">
+                    <div class="stat-label">Total capital</div>
+                    <div class="stat-value" id="s-capital">$0.00</div>
                 </div>
-                <div class="stat-box">
+                <div class="stat-tile">
                     <div class="stat-label">Net PnL</div>
                     <div class="stat-value" id="s-pnl">$0.00</div>
-                    <div id="s-pnl-pct" class="monospace" style="font-size: 0.9rem; margin-top: 5px;">(0.00%)</div>
+                    <div id="s-pnl-pct" class="monospace">(0.00%)</div>
                 </div>
-                <div class="stat-box">
-                    <div class="stat-label">Max Drawdown & Run-Up</div>
-                    <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top: 5px;">
-                        <div class="stat-value text-red" id="s-dd" style="font-size:1.4rem;">0.00%</div>
-                        <div class="stat-value text-green" id="s-runup" style="font-size:1.4rem;">0.00%</div>
+                <div class="stat-tile">
+                    <div class="stat-label">Max drawdown and run-up</div>
+                    <div class="stat-pair">
+                        <div class="stat-value text-red" id="s-dd">0.00%</div>
+                        <div class="stat-value text-green" id="s-runup">0.00%</div>
                     </div>
                 </div>
-                <div class="stat-box">
-                    <div class="stat-label">Funding (Initial / Net Adj.)</div>
-                    <div class="stat-value" style="font-size: 1.2rem; display: flex; gap: 10px; align-items: baseline;">
-                        <span id="fund-initial" class="monospace text-muted">$0.00</span>
-                        <span id="fund-adjust" class="monospace">+$0.00</span>
-                    </div>
+                <div class="stat-tile">
+                    <div class="stat-label">Initial funding</div>
+                    <div class="stat-value" id="fund-initial">$0.00</div>
+                    <div class="stat-sub">Net adjustments <span id="fund-adjust" class="monospace">+$0.00</span></div>
                 </div>
             </div>
 
             <!-- Chart -->
-            <div class="card" style="min-height: 400px; display: flex; flex-direction: column;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-                    <div class="stat-label">Performance Chart</div>
-                    <div id="s-holdings" class="monospace text-muted" style="font-size:0.9rem; margin-left:auto;">-
-                    </div>
+            <section class="card">
+                <div class="card-header">
+                    <h2>Performance chart</h2>
+                    <div id="s-holdings" class="monospace text-muted">-</div>
                 </div>
-                <div id="lockdown-chart" style="flex: 1;"></div>
-            </div>
+                <div id="lockdown-chart"></div>
+            </section>
 
             <!-- Bottom Grid -->
-            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;">
-                <div class="card">
-                    <div class="stat-label" style="margin-bottom:10px;">Recent Trades</div>
-                    <div style="max-height: 300px; overflow-y: auto;">
-                        <table class="trade-table">
+            <div class="bottom-grid">
+                <section class="card">
+                    <h2 class="card-title">Recent trades</h2>
+                    <div class="table-scroll trades-scroll">
+                        <table class="trade-table data-table trades-table">
                             <thead>
                                 <tr>
                                     <th>Time</th>
                                     <th>Type</th>
                                     <th>Ticker</th>
                                     <th>Price</th>
-                                    <th>Amt</th>
+                                    <th>Amount</th>
                                     <th>Total</th>
                                 </tr>
                             </thead>
                             <tbody id="trade-body"></tbody>
                         </table>
                     </div>
-                </div>
-                <div class="card">
-                    <div class="stat-label" style="margin-bottom:10px;">System Logs</div>
-                    <div id="log-body" class="log-container" style="height: 300px;"></div>
-                </div>
+                </section>
+                <section class="card">
+                    <h2 class="card-title">System logs</h2>
+                    <div id="log-body" class="log-container"></div>
+                </section>
             </div>
-        </div>
+        </main>
     </div>
-
-    <style>
-        /* ... existing styles ... */
-
-        /* Glow Animation */
-        @keyframes glow-pulse {
-            0% {
-                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4);
-            }
-
-            70% {
-                box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
-            }
-
-            100% {
-                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-            }
-        }
-
-        .glow-animation {
-            animation: glow-pulse 2s infinite;
-            border-radius: 50%;
-        }
-    </style>
-    <!-- ... existing styles ... -->
 
     <!-- Settings Modal -->
     <div id="settings-modal" class="modal">
-        <div class="modal-content">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-                <h3 style="margin:0;">Settings</h3>
-                <button onclick="closeSettings()"
-                    style="background:none; border:none; color:#888; cursor:pointer; font-size:1.5rem;">&times;</button>
+        <div class="modal-content settings-content">
+            <div class="modal-header">
+                <h2>Settings</h2>
+                {{ tool('close', 'Close', 'closeSettings()') }}
             </div>
 
-            <div style="margin-bottom:15px;">
-                <label style="font-size:0.8rem; color:#888; display:block; margin-bottom:5px;">Last Sync Display</label>
-                <select id="setting-sync-mode" class="form-control" onchange="toggleSyncSettings()">
-                    <option value="icon">Icon Indicator</option>
-                    <option value="text">Text (Last Update)</option>
-                </select>
-            </div>
+            <div class="modal-body settings-body">
+                <div>
+                    <label for="setting-sync-mode">Last sync display</label>
+                    <select id="setting-sync-mode">
+                        <option value="icon">Icon Indicator</option>
+                        <option value="text">Text (Last Update)</option>
+                    </select>
+                </div>
 
-            <div id="setting-glow-container" style="margin-bottom:15px;">
-                <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+                <label id="setting-glow-container" class="check-row">
                     <input type="checkbox" id="setting-sync-glow">
-                    <span style="font-size:0.9rem;">Enable Pulse/Glow Effect</span>
+                    Enable pulse effect
                 </label>
-            </div>
 
-            <div style="margin-bottom:15px;">
-                <label style="font-size:0.8rem; color:#888;">Theme</label>
-                <select class="form-control">
-                    <option value="dark">Dark</option>
-                    <option value="light" disabled>Light (Coming Soon)</option>
-                </select>
-            </div>
+                <div>
+                    <label for="setting-theme">Theme</label>
+                    <select id="setting-theme">
+                        <option value="dark">Dark</option>
+                        <option value="light" disabled>Light (Coming Soon)</option>
+                    </select>
+                </div>
 
-            <div style="text-align:right; margin-top:20px;">
-                <button class="btn btn-secondary" onclick="closeSettings()">Cancel</button>
-                <button class="btn" onclick="saveSettings()">Save</button>
+                <div class="settings-actions">
+                    <button type="button" class="btn btn-sm" onclick="closeSettings()">Cancel</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="saveSettings()">Save</button>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- Main Logic (Modular) -->
+    <script src="{{ url_for('static', filename='escape.js') }}"></script>
     <script type="module" src="{{ url_for('static', filename='lockdown.js') }}"></script>
 </body>
 
